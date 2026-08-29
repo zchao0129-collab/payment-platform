@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>支付商户管理平台 — 页面原型 V1.1</title>
+<style>
+/* ========== Reset & Global ========== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#1677ff;--primary-hover:#4096ff;--success:#52c41a;--warning:#faad14;--danger:#ff4d4f;
+  --bg:#f5f5f5;--bg-white:#fff;--border:#e8e8e8;--text:#333;--text-secondary:#999;--text-muted:#bbb;
+  --sidebar-w:220px;--header-h:56px;--radius:6px;--shadow:0 2px 8px rgba(0,0,0,.08);
+}
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg);min-height:100vh}
+input,select,textarea,button{font:inherit;outline:none}
+input,select,textarea{border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;width:100%;transition:border-color .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+button{cursor:pointer;border:none;border-radius:var(--radius);padding:8px 20px;transition:all .2s}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-hover)}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:#ff7875}
+.btn-default{background:#fff;border:1px solid var(--border);color:var(--text)}.btn-default:hover{border-color:var(--primary);color:var(--primary)}
+.btn-sm{padding:4px 12px;font-size:12px}
+.btn-xs{padding:2px 8px;font-size:11px}
+a{color:var(--primary);text-decoration:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border)}
+th{background:#fafafa;font-weight:600;color:#666;white-space:nowrap}
+tr:hover td{background:#fafafa}
+.tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px}
+.tag-blue{background:#e6f4ff;color:#1677ff}.tag-green{background:#f6ffed;color:#52c41a}
+.tag-orange{background:#fff7e6;color:#fa8c16}.tag-red{background:#fff2f0;color:#ff4d4f}
+.tag-gray{background:#f5f5f5;color:#999}
+.badge{display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:var(--danger);color:#fff;font-size:11px;text-align:center;padding:0 6px}
+.card{background:var(--bg-white);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.card-header{font-size:16px;font-weight:600;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.stat-row{display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.stat-card{flex:1;min-width:180px;background:var(--bg-white);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.stat-card .label{font-size:13px;color:var(--text-secondary);margin-bottom:8px}
+.stat-card .value{font-size:28px;font-weight:700;color:var(--text)}
+.stat-card .sub{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.flex-center{display:flex;align-items:center;gap:8px}
+.search-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.search-bar input,.search-bar select{width:auto;min-width:140px}
+.toolbar{margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+.pagination{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;align-items:center}
+.pagination span,.pagination button{font-size:13px}
+.pagination .page-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:var(--radius);background:#fff;cursor:pointer}
+.pagination .page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pagination .page-info{color:var(--text-secondary)}
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab-item{padding:10px 20px;cursor:pointer;color:var(--text-secondary);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s}
+.tab-item:hover{color:var(--primary)}
+.tab-item.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+
+/* ========== Layout ========== */
+.layout{display:flex;min-height:100vh}
+.sidebar{width:var(--sidebar-w);background:#001529;color:#fff;flex-shrink:0;display:flex;flex-direction:column}
+.sidebar .logo{height:var(--header-h);display:flex;align-items:center;padding:0 20px;font-size:17px;font-weight:700;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar .logo span{color:var(--primary)}
+.sidebar .menu{flex:1;padding:8px 0;overflow-y:auto}
+.sidebar .menu-group{padding:8px 0}
+.sidebar .menu-group-title{padding:12px 20px 6px;font-size:11px;color:rgba(255,255,255,.45);text-transform:uppercase}
+.sidebar .menu-item{padding:10px 20px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:all .2s;font-size:14px;color:rgba(255,255,255,.75);border-left:3px solid transparent}
+.sidebar .menu-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.sidebar .menu-item.active{background:var(--primary);color:#fff;border-left-color:#fff}
+.sidebar .menu-item .icon{font-size:16px;width:20px;text-align:center}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.header{height:var(--header-h);background:var(--bg-white);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.header .user-info{display:flex;align-items:center;gap:12px;font-size:13px}
+.header .role-tag{padding:2px 8px;border-radius:3px;font-size:11px}
+.content{padding:20px 24px;overflow-y:auto;flex:1}
+.page-title{font-size:20px;font-weight:600;margin-bottom:20px}
+.page{display:none}
+.page.active{display:block}
+.layout.page.active{display:flex}
+.auth-page.page.active{display:flex}
+
+/* ========== Login / Register ========== */
+.auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea,#764ba2)}
+.auth-card{width:420px;background:#fff;border-radius:12px;padding:40px;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+.auth-card h2{text-align:center;margin-bottom:8px;font-size:24px}
+.auth-card .subtitle{text-align:center;color:var(--text-secondary);margin-bottom:28px;font-size:13px}
+.auth-card .form-item{margin-bottom:18px}
+.auth-card .form-item label{display:block;margin-bottom:6px;font-weight:500;font-size:13px}
+.auth-card .captcha-row{display:flex;gap:10px}
+.auth-card .captcha-row input{flex:1}
+.auth-card .captcha-row .captcha-box{width:120px;height:40px;background:#f0f0f0;display:flex;align-items:center;justify-content:center;border-radius:var(--radius);font-size:18px;letter-spacing:4px;font-style:italic;color:#666;cursor:pointer;user-select:none}
+.auth-card .sms-row{display:flex;gap:10px}
+.auth-card .sms-row input{flex:1}
+.auth-card .sms-row .sms-btn{min-width:120px;background:var(--primary);color:#fff;border:none;border-radius:var(--radius);font-size:12px;cursor:pointer;white-space:nowrap}
+.auth-card .sms-row .sms-btn:disabled{background:#ccc;cursor:not-allowed}
+.auth-card .form-footer{text-align:center;margin-top:6px;font-size:13px}
+.auth-card .checkbox-row{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary)}
+.auth-card .checkbox-row input[type=checkbox]{width:auto}
+
+/* ========== QR Code ========== */
+.qr-display{width:200px;height:200px;background:linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%),linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%);background-size:20px 20px;background-position:0 0,10px 10px;border:8px solid #333;border-radius:12px;margin:20px auto;position:relative}
+.qr-display::after{content:'微信/支付宝扫码';position:absolute;bottom:-30px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text-secondary);white-space:nowrap}
+
+/* ========== Cashier ========== */
+.cashier-body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f0f2f5}
+.cashier-card{width:360px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.1)}
+.cashier-card .merchant-bar{padding:16px 20px;background:var(--primary);color:#fff;text-align:center}
+.cashier-card .merchant-bar .m-name{font-size:16px;font-weight:600}
+.cashier-card .cashier-body-inner{padding:24px 20px}
+.cashier-card .amount-section{margin-bottom:20px}
+.cashier-card .amount-section label{display:block;margin-bottom:8px;color:var(--text-secondary);font-size:13px}
+.cashier-card .amount-input{display:flex;align-items:baseline;justify-content:center;gap:4px;border-bottom:2px solid var(--primary);padding-bottom:8px}
+.cashier-card .amount-input .currency{font-size:24px;font-weight:600;color:var(--text)}
+.cashier-card .amount-input input{border:none;font-size:36px;font-weight:700;text-align:center;width:180px;padding:0}
+.cashier-card .amount-input input:focus{border:none;box-shadow:none}
+.cashier-card .pay-btn{width:100%;padding:14px;font-size:18px;font-weight:600;border-radius:var(--radius);background:var(--primary);color:#fff;margin-top:16px}
+.cashier-card .pay-btn:hover{background:var(--primary-hover)}
+.file-upload{display:flex;align-items:center;gap:10px}.file-upload input[type=file]{display:none}.file-upload .file-btn{background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius);padding:8px 16px;cursor:pointer;font-size:13px;color:var(--text-secondary);transition:all .2s}.file-upload .file-btn:hover{border-color:var(--primary);color:var(--primary)}.file-upload .file-name{font-size:13px;color:var(--text-secondary);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ========== Modal ========== */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal{background:#fff;border-radius:12px;width:520px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-header{padding:16px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:16px}
+.modal-body{padding:24px}
+.modal-footer{padding:12px 24px;display:flex;justify-content:flex-end;gap:10px}
+.modal .form-item{margin-bottom:14px}
+.modal .form-item label{display:block;margin-bottom:6px;font-weight:500;font-size:13px}
+.close-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;font-size:18px;color:var(--text-secondary);background:none;border:none}
+.close-btn:hover{background:#f5f5f5}
+
+/* ========== Timeline ========== */
+.timeline{padding-left:20px;border-left:2px solid var(--border)}
+.timeline-item{position:relative;padding:0 0 20px 20px}
+.timeline-item::before{content:'';position:absolute;left:-27px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--primary)}
+.timeline-item .time{font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+.timeline-item .desc{font-size:13px}
+
+/* ========== Config ========== */
+.config-form{max-width:600px}
+.config-form .form-item{margin-bottom:16px}
+.config-form .form-item label{display:block;margin-bottom:6px;font-weight:500;font-size:13px}
+.interval-table{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.interval-table th{background:#f0f5ff}
+.radio-group{display:flex;gap:16px}.radio-group label{display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:400!important}.radio-group input[type=radio]{width:auto}
+
+/* ========== Responsive ========== */
+@media(max-width:768px){
+  .sidebar{display:none}
+  .stat-row{flex-direction:column}
+  .search-bar{flex-direction:column}
+}
+
+/* ================================================================ */
+/*                    APP 端 (Mobile) 样式                          */
+/* ================================================================ */
+
+/* --- Phone Frame --- */
+.phone-frame-container{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;background:#e8e8e8;padding:20px;
+}
+.phone-frame{
+  width:375px;height:812px;max-height:90vh;
+  background:#f5f5f5;border-radius:28px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.3),0 0 0 2px #1a1a1a,0 0 0 6px #333;
+  position:relative;display:flex;flex-direction:column;
+}
+.phone-frame .phone-status-bar{
+  height:40px;background:#fff;display:flex;
+  justify-content:space-between;align-items:center;
+  padding:0 20px;font-size:11px;font-weight:700;color:#000;
+  flex-shrink:0;border-bottom:1px solid #f0f0f0;
+}
+.phone-frame .phone-status-bar .time{font-size:13px;font-weight:700}
+.phone-frame .phone-status-bar .icons{display:flex;gap:4px;align-items:center;font-size:10px}
+
+/* --- App Header --- */
+.phone-frame .phone-app-header{
+  height:44px;background:#fff;display:flex;align-items:center;
+  justify-content:center;font-size:17px;font-weight:600;flex-shrink:0;
+  border-bottom:1px solid #f0f0f0;position:relative;padding:0 44px;
+}
+.phone-frame .phone-app-header .back-btn{
+  position:absolute;left:4px;top:50%;transform:translateY(-50%);
+  font-size:18px;background:none;border:none;padding:8px 12px;cursor:pointer;
+  color:var(--primary);display:none;
+}
+.phone-frame .phone-app-header .back-btn.show{display:block}
+
+/* --- Scrollable Content --- */
+.phone-frame .phone-app-content{
+  flex:1;overflow-y:auto;padding:12px;
+  -webkit-overflow-scrolling:touch;background:#f5f5f5;
+}
+
+/* --- Bottom Nav --- */
+.phone-frame .phone-bottom-nav{
+  height:56px;background:#fff;display:flex;flex-shrink:0;
+  border-top:1px solid #e8e8e8;
+}
+.phone-frame .phone-bottom-nav .tab-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;cursor:pointer;color:#999;
+  font-size:10px;transition:color .2s;border:none;background:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.phone-frame .phone-bottom-nav .tab-item .tab-icon{font-size:20px;line-height:1}
+.phone-frame .phone-bottom-nav .tab-item.active{color:var(--primary)}
+
+/* --- Mobile Stat Cards --- */
+.phone-frame .m-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.phone-frame .m-stat-card{
+  background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+.phone-frame .m-stat-card .m-label{font-size:12px;color:var(--text-secondary);margin-bottom:6px}
+.phone-frame .m-stat-card .m-value{font-size:22px;font-weight:700;color:var(--text)}
+.phone-frame .m-stat-card .m-sub{font-size:11px;color:var(--text-secondary);margin-top:2px}
+
+/* --- Mobile Welcome Card --- */
+.phone-frame .m-welcome-card{
+  background:linear-gradient(135deg,var(--primary),#4096ff);
+  color:#fff;border-radius:12px;padding:20px;margin-bottom:14px;
+  box-shadow:0 4px 12px rgba(22,119,255,.25);
+}
+.phone-frame .m-welcome-card .w-name{font-size:20px;font-weight:700}
+.phone-frame .m-welcome-card .w-merchant{font-size:12px;opacity:.85;margin-top:4px}
+.phone-frame .m-welcome-card .w-date{font-size:11px;opacity:.65;margin-top:2px}
+
+/* --- Mobile Order Cards --- */
+.phone-frame .m-order-card{
+  background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid var(--border);
+  cursor:pointer;transition:background .15s;
+}
+.phone-frame .m-order-card:active{background:#fafafa}
+.phone-frame .m-order-card .m-order-top{display:flex;justify-content:space-between;align-items:flex-start}
+.phone-frame .m-order-card .m-order-no{font-size:13px;font-weight:500;color:var(--text)}
+.phone-frame .m-order-card .m-order-amount{font-size:16px;font-weight:700;color:var(--text)}
+.phone-frame .m-order-card .m-order-meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.phone-frame .m-order-card .m-order-info{font-size:11px;color:var(--text-secondary)}
+.phone-frame .m-order-card .m-order-time{font-size:11px;color:var(--text-muted)}
+
+/* --- Mobile Commission Items --- */
+.phone-frame .m-commission-summary{
+  background:#fff;border-radius:12px;padding:18px;margin-bottom:14px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);text-align:center;
+}
+.phone-frame .m-commission-summary .m-cs-label{font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+.phone-frame .m-commission-summary .m-cs-total{font-size:32px;font-weight:700;color:var(--success)}
+.phone-frame .m-commission-summary .m-cs-row{display:flex;justify-content:space-around;margin-top:12px}
+.phone-frame .m-commission-summary .m-cs-item .m-cs-val{font-size:16px;font-weight:600}
+.phone-frame .m-commission-summary .m-cs-item .m-cs-lbl{font-size:11px;color:var(--text-secondary)}
+.phone-frame .m-commission-item{
+  background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);display:flex;justify-content:space-between;align-items:center;
+}
+.phone-frame .m-commission-item .m-ci-left{flex:1}
+.phone-frame .m-commission-item .m-ci-order{font-size:13px;font-weight:500}
+.phone-frame .m-commission-item .m-ci-meta{font-size:11px;color:var(--text-secondary);margin-top:2px}
+.phone-frame .m-commission-item .m-ci-right{text-align:right}
+.phone-frame .m-commission-item .m-ci-amount{font-size:17px;font-weight:700}
+.phone-frame .m-commission-item .m-ci-status{margin-top:2px}
+
+/* --- Mobile Profile Menu --- */
+.phone-frame .m-profile-card{
+  background:#fff;border-radius:12px;padding:24px 20px;margin-bottom:14px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);text-align:center;
+}
+.phone-frame .m-profile-card .m-avatar{
+  width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#e6f4ff,#bae0ff);
+  display:flex;align-items:center;justify-content:center;font-size:28px;
+  margin:0 auto 12px;color:var(--primary);
+}
+.phone-frame .m-profile-card .m-p-name{font-size:18px;font-weight:600}
+.phone-frame .m-profile-card .m-p-phone{font-size:13px;color:var(--text-secondary);margin-top:4px}
+.phone-frame .m-menu-list{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:14px}
+.phone-frame .m-menu-list .m-menu-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:14px 16px;border-bottom:1px solid #f5f5f5;cursor:pointer;font-size:14px;
+  transition:background .15s;-webkit-tap-highlight-color:transparent;
+}
+.phone-frame .m-menu-list .m-menu-item:last-child{border-bottom:none}
+.phone-frame .m-menu-list .m-menu-item:active{background:#fafafa}
+.phone-frame .m-menu-list .m-menu-item .m-chevron{color:#ccc;font-size:14px}
+.phone-frame .m-menu-list .m-menu-item.danger{color:var(--danger);justify-content:center;font-weight:500}
+.phone-frame .m-menu-list .m-menu-item.danger .m-chevron{display:none}
+
+/* --- Mobile Search & Filters --- */
+.phone-frame .m-search-bar{
+  display:flex;align-items:center;background:#fff;border-radius:20px;
+  padding:8px 16px;margin-bottom:10px;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,.04);
+}
+.phone-frame .m-search-bar .m-search-icon{font-size:16px;color:var(--text-muted)}
+.phone-frame .m-search-bar input{border:none;flex:1;background:transparent;font-size:14px;padding:0}
+.phone-frame .m-filter-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;-webkit-overflow-scrolling:touch}
+.phone-frame .m-filter-chips .m-chip{
+  flex-shrink:0;padding:6px 16px;border-radius:16px;font-size:13px;
+  background:#fff;color:var(--text-secondary);border:1px solid var(--border);
+  cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent;
+}
+.phone-frame .m-filter-chips .m-chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* --- Mobile Buttons --- */
+.phone-frame .m-btn-block{
+  display:block;width:100%;padding:12px;font-size:15px;font-weight:600;
+  border-radius:24px;text-align:center;margin-bottom:10px;border:none;cursor:pointer;transition:all .2s;
+}
+.phone-frame .m-btn-primary{background:var(--primary);color:#fff}
+.phone-frame .m-btn-primary:active{background:var(--primary-hover)}
+.phone-frame .m-btn-outline{
+  background:#fff;color:var(--primary);border:1px solid var(--primary);
+  display:block;width:100%;padding:12px;font-size:15px;font-weight:500;
+  border-radius:24px;text-align:center;margin-bottom:10px;cursor:pointer;transition:all .2s;
+}
+.phone-frame .m-btn-outline:active{background:#f0f5ff}
+.phone-frame .m-btn-group{display:flex;gap:10px}
+.phone-frame .m-btn-group .m-btn-outline{flex:1}
+
+/* --- QR Code Area --- */
+.phone-frame .m-qr-area{text-align:center;padding:20px}
+.phone-frame .m-qr-code{
+  width:180px;height:180px;margin:0 auto 12px;
+  background:linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%),
+             linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;
+  border:8px solid #333;border-radius:12px;
+}
+.phone-frame .m-qr-merchant{font-size:16px;font-weight:600;margin-bottom:4px}
+.phone-frame .m-qr-sub{font-size:12px;color:var(--text-secondary);margin-bottom:16px}
+
+/* --- Expandable Guide --- */
+.phone-frame .m-guide{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.phone-frame .m-guide .m-guide-header{
+  padding:14px 16px;display:flex;justify-content:space-between;align-items:center;
+  cursor:pointer;font-size:14px;font-weight:500;
+}
+.phone-frame .m-guide .m-guide-header .m-guide-arrow{transition:transform .25s;font-size:12px;color:#999}
+.phone-frame .m-guide.open .m-guide-header .m-guide-arrow{transform:rotate(180deg)}
+.phone-frame .m-guide .m-guide-body{display:none;padding:0 16px 14px;font-size:13px;color:var(--text-secondary);line-height:1.8}
+.phone-frame .m-guide.open .m-guide-body{display:block}
+
+/* --- Result Icons --- */
+.phone-frame .m-result-icon{
+  width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:36px;margin:40px auto 20px;
+}
+.phone-frame .m-result-icon.success{background:#f6ffed;color:var(--success);border:3px solid var(--success)}
+.phone-frame .m-result-icon.fail{background:#fff2f0;color:var(--danger);border:3px solid var(--danger)}
+.phone-frame .m-result-title{font-size:20px;font-weight:700;text-align:center;margin-bottom:8px}
+.phone-frame .m-result-info{text-align:center;font-size:13px;color:var(--text-secondary);margin-bottom:4px}
+.phone-frame .m-result-amount{text-align:center;font-size:28px;font-weight:700;margin:12px 0}
+
+/* --- Loading Spinner --- */
+.phone-frame .m-loading-spinner{
+  width:48px;height:48px;border:4px solid #e8e8e8;border-top-color:var(--primary);
+  border-radius:50%;margin:60px auto 20px;animation:m-spin .8s linear infinite;
+}
+@keyframes m-spin{to{transform:rotate(360deg)}}
+.phone-frame .m-loading-text{text-align:center;font-size:15px;color:var(--text-secondary);margin-bottom:4px}
+.phone-frame .m-loading-sub{text-align:center;font-size:12px;color:var(--text-muted)}
+
+/* --- Bottom Sheet --- */
+.phone-frame .m-bottom-sheet{
+  position:absolute;inset:0;z-index:50;pointer-events:none;
+}
+.phone-frame .m-bottom-sheet.active{pointer-events:auto}
+.phone-frame .m-bottom-sheet .m-bs-overlay{
+  position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:0;transition:opacity .3s;
+}
+.phone-frame .m-bottom-sheet.active .m-bs-overlay{opacity:1}
+.phone-frame .m-bottom-sheet .m-bs-panel{
+  position:absolute;bottom:0;left:0;right:0;background:#fff;
+  border-radius:16px 16px 0 0;padding:20px 20px 30px;
+  transform:translateY(100%);transition:transform .3s ease-out;
+  max-height:70%;overflow-y:auto;
+}
+.phone-frame .m-bottom-sheet.active .m-bs-panel{transform:translateY(0)}
+.phone-frame .m-bs-panel .m-bs-handle{width:36px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 16px}
+.phone-frame .m-bs-panel .m-bs-title{font-size:16px;font-weight:600;margin-bottom:16px;text-align:center}
+.phone-frame .m-bs-panel .m-bs-row{display:flex;gap:10px;margin-top:16px}
+.phone-frame .m-bs-panel .m-bs-row button{flex:1;border-radius:24px;padding:12px;font-size:15px;cursor:pointer;border:none}
+.phone-frame .m-bs-panel .m-bs-row .cancel-btn{background:#f5f5f5;color:var(--text)}
+.phone-frame .m-bs-panel .m-bs-row .confirm-btn{background:var(--primary);color:#fff}
+.phone-frame .m-bs-amount-display{text-align:center;padding:12px;background:#f6ffed;border-radius:8px;margin-bottom:14px}
+.phone-frame .m-bs-amount-display .m-bs-balance-label{font-size:12px;color:var(--text-secondary)}
+.phone-frame .m-bs-amount-display .m-bs-balance-value{font-size:24px;font-weight:700;color:var(--success)}
+
+/* --- Mobile Form --- */
+.phone-frame .m-form-group{margin-bottom:14px}
+.phone-frame .m-form-group label{display:block;margin-bottom:6px;font-size:13px;font-weight:500;color:var(--text)}
+.phone-frame .m-form-group input,.phone-frame .m-form-group .m-input{
+  width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;
+  font-size:14px;background:#fff;transition:border-color .2s;
+}
+.phone-frame .m-form-group input:focus{border-color:var(--primary)}
+.phone-frame .m-form-group input:disabled{background:#f5f5f5;color:#999}
+.phone-frame .m-form-group .m-input-readonly{padding:10px 14px;background:#f5f5f5;border-radius:8px;font-size:14px;color:#666}
+
+/* --- Section Header --- */
+.phone-frame .m-section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.phone-frame .m-section-header .m-section-title{font-size:15px;font-weight:600}
+.phone-frame .m-section-header .m-section-link{font-size:12px;color:var(--primary)}
+
+/* --- Sub-page (profile edit, password) --- */
+.phone-frame .app-sub-page{display:none;flex:1;flex-direction:column;overflow:hidden}
+.phone-frame .app-sub-page.active{display:flex}
+.phone-frame .app-sub-page .phone-app-content{flex:1}
+.phone-frame .app-sub-page .m-form-card{
+  background:#fff;border-radius:12px;padding:20px;margin-bottom:12px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+
+/* --- Cashier Specific --- */
+.phone-frame .m-cashier-merchant{
+  text-align:center;padding:20px 20px 10px;background:#fff;
+}
+.phone-frame .m-cashier-merchant .m-cm-name{font-size:18px;font-weight:600}
+.phone-frame .m-cashier-merchant .m-cm-id{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.phone-frame .m-cashier-amount{
+  margin:20px;background:#fff;border-radius:12px;padding:20px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+.phone-frame .m-cashier-amount .m-ca-label{font-size:13px;color:var(--text-secondary);margin-bottom:12px;text-align:center}
+.phone-frame .m-cashier-amount .m-ca-input-row{display:flex;align-items:baseline;justify-content:center;gap:4px;border-bottom:2px solid var(--primary);padding-bottom:8px}
+.phone-frame .m-cashier-amount .m-ca-input-row .m-ca-currency{font-size:28px;font-weight:600;color:var(--text)}
+.phone-frame .m-cashier-amount .m-ca-input-row input{border:none;font-size:40px;font-weight:700;text-align:center;width:170px;padding:0;background:transparent}
+.phone-frame .m-cashier-amount .m-ca-input-row input:focus{border:none;box-shadow:none}
+.phone-frame .m-cashier-amount .m-ca-note{margin-top:12px}
+.phone-frame .m-cashier-amount .m-ca-note input{font-size:13px;padding:8px 12px}
+.phone-frame .m-cashier-footnote{text-align:center;font-size:11px;color:var(--text-muted);margin-top:8px}
+
+/* --- Mobile Login --- */
+.phone-frame .phone-login-page{display:flex;flex-direction:column;height:100%;background:#f5f5f5}
+.phone-frame .phone-login-header{
+  background:linear-gradient(135deg,var(--primary),#4096ff);
+  padding:50px 24px 36px;text-align:center;color:#fff;
+}
+.phone-frame .phone-login-header .pl-logo{font-size:48px;margin-bottom:8px}
+.phone-frame .phone-login-header .pl-title{font-size:22px;font-weight:700}
+.phone-frame .phone-login-header .pl-sub{font-size:13px;opacity:.8;margin-top:4px}
+.phone-frame .phone-login-form{
+  margin:-16px 16px 0;background:#fff;border-radius:16px;
+  padding:28px 20px 24px;box-shadow:0 8px 24px rgba(0,0,0,.1);
+  position:relative;z-index:1;
+}
+.phone-frame .phone-login-form .m-form-group{margin-bottom:16px}
+.phone-frame .phone-login-form .pl-captcha{
+  display:flex;align-items:center;gap:10px;padding:8px 12px;
+  background:#fafafa;border-radius:8px;border:1px dashed var(--border);margin-bottom:16px;
+}
+.phone-frame .phone-login-form .pl-captcha-box{
+  width:80px;height:36px;background:linear-gradient(135deg,#e8e8e8 25%,#d8d8d8 50%,#e8e8e8 75%);
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;letter-spacing:2px;font-style:italic;color:#888;border-radius:4px;flex-shrink:0;
+}
+.phone-frame .phone-login-form .pl-captcha-hint{font-size:11px;color:var(--text-secondary)}
+.phone-frame .phone-login-form .pl-links{text-align:center;margin-top:16px;font-size:13px}
+.phone-frame .phone-login-form .pl-links a{color:var(--primary)}
+
+/* --- Tab content visibility --- */
+.phone-frame .app-tab-section{display:none}
+.phone-frame .app-tab-section.active{display:block}
+.phone-frame .app-main-view{display:flex;flex-direction:column;flex:1;overflow:hidden}
+.phone-frame .app-main-view.hidden{display:none}
+
+/* --- Cashier states --- */
+.phone-frame .cashier-state{display:none;flex:1;flex-direction:column;overflow-y:auto}
+.phone-frame .cashier-state.active{display:flex}
+</style>
+</head>
+<body>
+
+<!-- ==================== 注册页面 ==================== -->
+<div id="page-register" class="auth-page page active">
+  <div class="auth-card">
+    <h2>商户入驻</h2>
+    <div class="subtitle">填写信息注册成为平台商户</div>
+    <div class="form-item"><label>手机号 *</label><input type="text" placeholder="请输入11位手机号" maxlength="11"></div>
+    <div class="form-item">
+      <label>图形验证码 *</label>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#fafafa;border-radius:var(--radius);border:1px dashed var(--border)">
+        <div style="width:100px;height:40px;background:linear-gradient(135deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%);display:flex;align-items:center;justify-content:center;font-size:20px;letter-spacing:3px;font-style:italic;color:#888;border-radius:4px">W8Km2</div>
+        <span style="font-size:12px;color:var(--text-secondary)">← 点击图片刷新，输入上方图形验证码</span>
+      </div>
+    </div>
+    <div class="form-item sms-row">
+      <div style="flex:1"><label>短信验证码 *</label><input type="text" placeholder="6位验证码" maxlength="6"></div>
+      <button class="sms-btn" style="margin-top:22px" onclick="smsCountdown(this)">获取验证码</button>
+    </div>
+    <div class="form-item"><label>支付宝提现账号 *</label><input type="text" placeholder="请输入支付宝账号"></div>
+    <div class="form-item"><label>登录密码 *</label><input type="password" placeholder="8-20位，含字母+数字"></div>
+    <div class="form-item"><label>确认密码 *</label><input type="password" placeholder="再次输入密码"></div>
+    <div class="form-item"><label>推荐码</label><input type="text" placeholder="选填，输入邀请人的推荐码"></div>
+    <div class="checkbox-row" style="margin-bottom:20px">
+      <input type="checkbox" id="agree"><label for="agree" style="font-weight:400">我已阅读并同意《平台服务协议》</label>
+    </div>
+    <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;font-weight:600">注 册</button>
+    <div class="form-footer" style="margin-top:16px">已有账号？<a href="#" onclick="showPage('page-login')">立即登录</a></div>
+  </div>
+</div>
+
+<!-- ==================== 登录页面 ==================== -->
+<div id="page-login" class="auth-page page">
+  <div class="auth-card">
+    <h2>商户登录</h2>
+    <div class="subtitle">支付商户管理平台</div>
+    <div class="form-item"><label>手机号</label><input type="text" placeholder="请输入手机号"></div>
+    <div class="form-item"><label>登录密码</label><input type="password" placeholder="请输入密码"></div>
+    <div class="form-item">
+      <label>图形验证码</label>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#fafafa;border-radius:var(--radius);border:1px dashed var(--border)">
+        <div style="width:100px;height:40px;background:linear-gradient(135deg,#e8e8e8 25%,#d0d0d0 50%,#e8e8e8 75%);display:flex;align-items:center;justify-content:center;font-size:20px;letter-spacing:3px;font-style:italic;color:#888;border-radius:4px">3YpQ7</div>
+        <span style="font-size:12px;color:var(--text-secondary)">← 点击图片刷新，输入上方图形验证码</span>
+      </div>
+    </div>
+    <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;font-weight:600;margin-top:8px" onclick="showPage('page-merchant');switchRole('merchant')">登 录</button>
+    <div class="form-footer" style="margin-top:16px">
+      <a href="#" onclick="showPage('page-register')">注册商户</a>
+    </div>
+    <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);text-align:center">
+      <a href="#" onclick="showPage('page-admin-login')" style="color:var(--text-secondary);font-size:12px">管理员登录 →</a>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 管理员登录页面 ==================== -->
+<div id="page-admin-login" class="auth-page page">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:12px"><span style="font-size:28px">🔐</span></div>
+    <h2>管理员登录</h2>
+    <div class="subtitle">支付商户管理平台 · 系统管理</div>
+    <div class="form-item"><label>手机号</label><input type="text" placeholder="请输入管理员手机号"></div>
+    <div class="form-item"><label>登录密码</label><input type="password" placeholder="请输入密码"></div>
+    <div class="form-item">
+      <label>安全校验</label>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#fafafa;border-radius:var(--radius);border:1px dashed var(--border)">
+        <div style="width:100px;height:40px;background:linear-gradient(135deg,#243b55,#141e30);display:flex;align-items:center;justify-content:center;font-size:20px;letter-spacing:3px;font-style:italic;color:#8ab4f8;border-radius:4px">A7kP2</div>
+        <span style="font-size:12px;color:var(--text-secondary)">← 点击刷新，输入上方图形验证码</span>
+      </div>
+    </div>
+    <button class="btn-primary" style="width:100%;padding:12px;font-size:16px;font-weight:600;margin-top:8px" onclick="showPage('page-admin');switchRole('admin')">管理员登录</button>
+    <div class="form-footer" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      <a href="#" onclick="showPage('page-login')">← 商户登录</a>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 主布局：商户端 ==================== -->
+<div id="page-merchant" class="layout page">
+  <div class="sidebar">
+    <div class="logo"><span>💰</span>&nbsp;商户平台</div>
+    <div class="menu">
+      <div class="menu-group-title">工作台</div>
+      <div class="menu-item active" data-page="m-dashboard"><span class="icon">📊</span>工作台首页</div>
+      <div class="menu-group-title">业务管理</div>
+      <div class="menu-item" data-page="m-orders"><span class="icon">📋</span>我的订单</div>
+      <div class="menu-item" data-page="m-commission"><span class="icon">💰</span>佣金列表</div>
+      <div class="menu-item" data-page="m-withdrawal"><span class="icon">💸</span>提现明细</div>
+      <div class="menu-item" data-page="m-qrcode"><span class="icon">📱</span>码牌管理</div>
+      <div class="menu-group-title">账户</div>
+      <div class="menu-item" data-page="m-profile"><span class="icon">👤</span>商户信息</div>
+    </div>
+    <div style="padding:16px 20px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;color:rgba(255,255,255,.45)">
+      商户号：M20240001<br>推荐码：X8K2M9
+    </div>
+  </div>
+  <div class="main">
+    <div class="header">
+      <span style="font-weight:600">商户名称：张三的店铺</span>
+      <div class="user-info">
+        <span class="role-tag tag-green">商户</span>
+        <span>张三</span>
+        <span>|</span>
+        <a href="#" onclick="showPage('page-login')">退出</a>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- 商户仪表盘 -->
+      <div id="m-dashboard" class="page-section active">
+        <div class="page-title">工作台</div>
+        <div class="stat-row">
+          <div class="stat-card"><div class="label">今日营收</div><div class="value">¥3,280.00</div><div class="sub">较昨日 ↑12%</div></div>
+          <div class="stat-card"><div class="label">本周营收</div><div class="value">¥18,560.00</div><div class="sub">共 42 笔订单</div></div>
+          <div class="stat-card"><div class="label">本月营收</div><div class="value">¥86,420.00</div><div class="sub">共 186 笔订单</div></div>
+          <div class="stat-card"><div class="label">可提现佣金</div><div class="value" style="color:var(--success)">¥4,321.00</div><div class="sub">已提现 ¥2,150.00</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">近期订单</div>
+          <table>
+            <thead><tr><th>订单号</th><th>金额</th><th>支付时间</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>ORD20240809001</td><td>¥128.00</td><td>2024-08-09 14:32:10</td><td><span class="tag tag-green">已回调</span></td></tr>
+              <tr><td>ORD20240809002</td><td>¥256.00</td><td>2024-08-09 14:18:05</td><td><span class="tag tag-blue">已支付</span></td></tr>
+              <tr><td>ORD20240809003</td><td>¥89.00</td><td>2024-08-09 13:45:22</td><td><span class="tag tag-green">已回调</span></td></tr>
+              <tr><td>ORD20240809004</td><td>¥520.00</td><td>2024-08-09 11:20:00</td><td><span class="tag tag-red">已退款</span></td></tr>
+              <tr><td>ORD20240809005</td><td>¥66.00</td><td>2024-08-09 10:05:18</td><td><span class="tag tag-gray">已失效</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 商户订单 -->
+      <div id="m-orders" class="page-section">
+        <div class="page-title">我的订单</div>
+        <div class="card">
+          <div class="search-bar">
+            <input type="text" placeholder="订单号">
+            <input type="number" placeholder="订单金额" style="width:120px">
+            <input type="text" placeholder="产品名称">
+            <select><option value="">订单状态</option><option>新建</option><option>已支付</option><option>已回调</option><option>已退款</option><option>已失效</option><option>支付失败</option></select>
+            <input type="date" placeholder="开始日期"><span style="line-height:36px">-</span><input type="date" placeholder="结束日期">
+            <button class="btn-primary">查询</button>
+            <button class="btn-default">重置</button>
+          </div>
+        </div>
+        <div class="card">
+          <table>
+            <thead><tr><th>订单号</th><th>产品名称</th><th>订单金额</th><th>支付通道</th><th>来源</th><th>支付时间</th><th>订单状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>ORD20240809001</td><td>商品A</td><td>¥128.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-09 14:32:10</td><td><span class="tag tag-green">已回调</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240809008</td><td>商品B</td><td>¥256.00</td><td>微信</td><td><span class="tag tag-gray">开放API</span></td><td>2024-08-09 14:18:05</td><td><span class="tag tag-blue">已支付</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240808015</td><td>商品C</td><td>¥89.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-08 13:45:22</td><td><span class="tag tag-green">已回调</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240808012</td><td>商品A</td><td>¥520.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-08 11:20:00</td><td><span class="tag tag-red">已退款</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240807003</td><td>商品D</td><td>¥66.00</td><td>微信</td><td><span class="tag tag-gray">开放API</span></td><td>2024-08-07 10:05:18</td><td><span class="tag tag-gray">已失效</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240807001</td><td>商品B</td><td>¥1,280.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-07 09:30:00</td><td><span class="tag tag-orange">支付失败</span></td><td><a href="#">详情</a></td></tr>
+            </tbody>
+          </table>
+          <div class="pagination">
+            <span class="page-info">共 86 条</span>
+            <button class="page-btn">«</button>
+            <button class="page-btn active">1</button>
+            <button class="page-btn">2</button>
+            <button class="page-btn">3</button>
+            <button class="page-btn">»</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 佣金列表 -->
+      <div id="m-commission" class="page-section">
+        <div class="page-title">佣金列表</div>
+        <div class="card">
+          <div class="stat-row">
+            <div class="stat-card"><div class="label">累计佣金</div><div class="value" style="color:var(--success)">¥12,580.00</div></div>
+            <div class="stat-card"><div class="label">可提现</div><div class="value" style="color:var(--primary)">¥4,321.00</div></div>
+            <div class="stat-card"><div class="label">已提现</div><div class="value">¥8,259.00</div></div>
+            <div class="stat-card"><div class="label">待审核</div><div class="value" style="color:var(--warning)">¥2,000.00</div></div>
+          </div>
+          <div style="margin-bottom:12px"><button class="btn-primary" onclick="openModal('modal-withdraw')">发起提现</button></div>
+          <table>
+            <thead><tr><th>来源订单号</th><th>订单金额</th><th>返佣比例</th><th>佣金金额</th><th>生成时间</th><th>提现状态</th></tr></thead>
+            <tbody>
+              <tr><td>ORD20240809001</td><td>¥128.00</td><td>0.38%</td><td>¥0.49</td><td>2024-08-09 14:42:05</td><td><span class="tag tag-blue">未提现</span></td></tr>
+              <tr><td>ORD20240808005</td><td>¥1,000.00</td><td>0.80%</td><td>¥8.00</td><td>2024-08-08 11:30:03</td><td><span class="tag tag-green">已提现</span></td></tr>
+              <tr><td>ORD20240807012</td><td>¥520.00</td><td>0.65%</td><td>¥3.38</td><td>2024-08-07 14:02:01</td><td><span class="tag tag-green">已提现</span></td></tr>
+              <tr><td>ORD20240806003</td><td>¥2,500.00</td><td>0.80%</td><td>¥20.00</td><td>2024-08-06 20:12:02</td><td><span class="tag tag-orange">审核中</span></td></tr>
+            </tbody>
+          </table>
+          <div class="pagination"><span class="page-info">共 42 条</span><button class="page-btn active">1</button><button class="page-btn">2</button><button class="page-btn">»</button></div>
+        </div>
+      </div>
+
+      <!-- 提现明细 -->
+      <div id="m-withdrawal" class="page-section">
+        <div class="page-title">提现明细</div>
+        <div class="card">
+          <table>
+            <thead><tr><th>提现单号</th><th>提现金额</th><th>到账支付宝账号</th><th>状态</th><th>申请时间</th><th>审核时间</th><th>驳回原因</th></tr></thead>
+            <tbody>
+              <tr><td>WD20240809001</td><td>¥2,000.00</td><td>zhang***@example.com</td><td><span class="tag tag-orange">待审核</span></td><td>2024-08-09 15:00</td><td>-</td><td>-</td></tr>
+              <tr><td>WD20240808003</td><td>¥1,500.00</td><td>zhang***@example.com</td><td><span class="tag tag-green">已打款</span></td><td>2024-08-08 16:30</td><td>2024-08-08 17:00</td><td>-</td></tr>
+              <tr><td>WD20240807005</td><td>¥800.00</td><td>zhang***@example.com</td><td><span class="tag tag-red">已驳回</span></td><td>2024-08-07 14:20</td><td>2024-08-07 16:45</td><td>佣金数据异常</td></tr>
+            </tbody>
+          </table>
+          <div class="pagination"><span class="page-info">共 3 条</span><button class="page-btn active">1</button></div>
+        </div>
+      </div>
+
+      <!-- 码牌管理 -->
+      <div id="m-qrcode" class="page-section">
+        <div class="page-title">码牌管理</div>
+        <div class="card" style="text-align:center">
+          <div class="card-header" style="text-align:left">我的收款码牌</div>
+          <div class="qr-display"></div>
+          <div style="color:var(--text-secondary);font-size:13px;margin:8px 0">扫码后进入收银台页面，输入金额并完成支付</div>
+          <div style="color:var(--text-muted);font-size:12px;margin-bottom:16px">码牌永久有效 | 商户号：M20240001</div>
+          <div style="display:flex;gap:10px;justify-content:center">
+            <button class="btn-primary">下载二维码</button>
+            <button class="btn-default">重新生成</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">码牌使用说明</div>
+          <div style="font-size:13px;color:var(--text-secondary);line-height:2">
+            1. 用户使用微信或支付宝扫描上方二维码<br>
+            2. 进入收银台页面，输入付款金额<br>
+            3. 点击支付，调起微信或支付宝完成付款<br>
+            4. 支付成功后订单自动关联到本商户<br>
+            5. 码牌永久有效，无需更换
+          </div>
+        </div>
+      </div>
+
+      <!-- 商户信息 -->
+      <div id="m-profile" class="page-section">
+        <div class="page-title">商户信息</div>
+        <div class="card">
+          <div class="card-header">基础资料</div>
+          <div class="config-form">
+            <div class="form-item"><label>商户名称</label><input type="text" value="张三的店铺"></div>
+            <div class="form-item"><label>商户号</label><input type="text" value="M20240001" disabled style="background:#f5f5f5"></div>
+            <div class="form-item"><label>手机号</label><input type="text" value="138****8888"></div>
+            <div class="form-item"><label>支付宝提现账号</label><input type="text" value="zhangsan@example.com"></div>
+            <div class="form-item"><label>真实姓名</label><input type="text" value="张三"></div>
+            <div class="form-item"><label>身份证号</label><input type="text" value="110101199001011234"></div>
+            <div class="form-item"><label>推荐码</label><input type="text" value="X8K2M9" disabled style="background:#f5f5f5"></div>
+            <div style="display:flex;gap:10px">
+              <button class="btn-primary">保存修改</button>
+              <button class="btn-default" onclick="openModal('modal-password')">修改密码</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 主布局：管理端 ==================== -->
+<div id="page-admin" class="layout page">
+  <div class="sidebar">
+    <div class="logo"><span>⚙️</span>&nbsp;管理后台</div>
+    <div class="menu">
+      <div class="menu-group-title">工作台</div>
+      <div class="menu-item active" data-page="a-dashboard"><span class="icon">📊</span>数据看板</div>
+      <div class="menu-group-title">业务管理</div>
+      <div class="menu-item" data-page="a-orders"><span class="icon">📋</span>订单管理</div>
+      <div class="menu-item" data-page="a-merchants"><span class="icon">🏪</span>商户管理</div>
+      <div class="menu-item" data-page="a-audit"><span class="icon">✅</span>提现审核<span class="badge" style="margin-left:auto">3</span></div>
+      <div class="menu-group-title">系统设置</div>
+      <div class="menu-item" data-page="a-alipay"><span class="icon">💳</span>支付宝配置</div>
+      <div class="menu-item" data-page="a-wechat"><span class="icon">💚</span>微信配置</div>
+      <div class="menu-item" data-page="a-amountfloat"><span class="icon">🎚️</span>金额浮动</div>
+      <div class="menu-item" data-page="a-commconfig"><span class="icon">📐</span>返佣配置</div>
+      <div class="menu-item" data-page="a-users"><span class="icon">👥</span>用户管理</div>
+      <div class="menu-group-title">数据</div>
+      <div class="menu-item" data-page="a-stats"><span class="icon">📈</span>统计分析</div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="header">
+      <span style="font-weight:600">支付商户管理平台 · 管理后台</span>
+      <div class="user-info">
+        <span class="role-tag tag-red" style="background:#fff2f0;color:#ff4d4f">管理员</span>
+        <span>Admin</span>
+        <span>|</span>
+        <a href="#" onclick="showPage('page-login')">退出</a>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- 管理仪表盘 -->
+      <div id="a-dashboard" class="page-section active">
+        <div class="page-title">数据看板</div>
+        <div class="stat-row">
+          <div class="stat-card"><div class="label">当日营收</div><div class="value">¥12,580.00</div><div class="sub">较昨日 ↑8%</div></div>
+          <div class="stat-card"><div class="label">本周营收</div><div class="value">¥68,420.00</div><div class="sub">共 256 笔</div></div>
+          <div class="stat-card"><div class="label">本月营收</div><div class="value">¥286,500.00</div><div class="sub">共 1,024 笔</div></div>
+          <div class="stat-card"><div class="label">当日提现</div><div class="value" style="color:var(--warning)">¥4,200.00</div><div class="sub">待审核 ¥1,800</div></div>
+        </div>
+        <div style="display:flex;gap:16px">
+          <div class="card" style="flex:1">
+            <div class="card-header">订单排行 TOP5</div>
+            <table><thead><tr><th>排名</th><th>商户</th><th>订单数</th><th>金额</th></tr></thead>
+            <tbody>
+              <tr><td>🥇</td><td>张三的店铺</td><td>186</td><td>¥86,420</td></tr>
+              <tr><td>🥈</td><td>李四商贸</td><td>152</td><td>¥65,300</td></tr>
+              <tr><td>🥉</td><td>王五科技</td><td>128</td><td>¥48,900</td></tr>
+              <tr><td>4</td><td>赵六便利店</td><td>96</td><td>¥32,100</td></tr>
+              <tr><td>5</td><td>孙七数码</td><td>82</td><td>¥28,600</td></tr>
+            </tbody></table>
+          </div>
+          <div class="card" style="flex:1">
+            <div class="card-header">提现排行 TOP5</div>
+            <table><thead><tr><th>排名</th><th>商户</th><th>提现金额</th></tr></thead>
+            <tbody>
+              <tr><td>🥇</td><td>张三的店铺</td><td>¥8,259</td></tr>
+              <tr><td>🥈</td><td>李四商贸</td><td>¥6,540</td></tr>
+              <tr><td>🥉</td><td>王五科技</td><td>¥4,820</td></tr>
+              <tr><td>4</td><td>赵六便利店</td><td>¥3,150</td></tr>
+              <tr><td>5</td><td>孙七数码</td><td>¥2,880</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 订单管理 -->
+      <div id="a-orders" class="page-section">
+        <div class="page-title">订单管理</div>
+        <div class="card">
+          <div class="search-bar">
+            <input type="text" placeholder="订单号">
+            <input type="text" placeholder="商户名称">
+            <input type="number" placeholder="订单金额" style="width:120px">
+            <select><option value="">订单状态</option><option>1-新建</option><option>2-已支付</option><option>3-已回调</option><option>4-已退款</option><option>5-已失效</option><option>6-支付失败</option></select>
+            <input type="date">-<input type="date">
+            <button class="btn-primary">查询</button><button class="btn-default">重置</button>
+          </div>
+          <div class="toolbar" style="justify-content:flex-end"><button class="btn-primary" style="background:var(--success)">测试订单</button></div>
+          <table>
+            <thead><tr><th>订单号</th><th>商户名称</th><th>产品名称</th><th>订单金额</th><th>支付通道</th><th>来源</th><th>支付时间</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>ORD20240809001</td><td>张三的店铺</td><td>商品A</td><td>¥128.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-09 14:32</td><td><span class="tag tag-green">已回调</span></td><td><a href="#">详情</a> <a href="#">回调</a></td></tr>
+              <tr><td>ORD20240809008</td><td>李四商贸</td><td>商品B</td><td>¥256.00</td><td>微信</td><td><span class="tag tag-gray">开放API</span></td><td>2024-08-09 14:18</td><td><span class="tag tag-blue">已支付</span></td><td><a href="#">详情</a> <a href="#">回调</a></td></tr>
+              <tr><td>ORD20240808015</td><td>王五科技</td><td>商品C</td><td>¥89.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-08 13:45</td><td><span class="tag tag-green">已回调</span></td><td><a href="#">详情</a> <a href="#">回调</a></td></tr>
+              <tr><td>ORD20240808012</td><td>张三的店铺</td><td>商品A</td><td>¥520.00</td><td>支付宝</td><td><span class="tag tag-blue">码牌</span></td><td>2024-08-08 11:20</td><td><span class="tag tag-red">已退款</span></td><td><a href="#">详情</a></td></tr>
+              <tr><td>ORD20240807003</td><td>赵六便利店</td><td>商品D</td><td>¥66.00</td><td>微信</td><td><span class="tag tag-gray">开放API</span></td><td>2024-08-07 10:05</td><td><span class="tag tag-gray">已失效</span></td><td><a href="#">详情</a></td></tr>
+            </tbody>
+          </table>
+          <div class="pagination"><span class="page-info">共 1,024 条</span><button class="page-btn active">1</button><button class="page-btn">2</button><button class="page-btn">3</button><button class="page-btn">...</button><button class="page-btn">103</button><button class="page-btn">»</button></div>
+        </div>
+      </div>
+
+      <!-- 商户管理 -->
+      <div id="a-merchants" class="page-section">
+        <div class="page-title">商户管理</div>
+        <div class="card">
+          <div class="search-bar">
+            <input type="text" placeholder="商户名称"><input type="text" placeholder="手机号">
+            <button class="btn-primary">查询</button>
+            <button class="btn-primary" style="background:var(--success)" onclick="openModal('modal-merchant')">+ 新增商户</button>
+          </div>
+          <table>
+            <thead><tr><th>商户号</th><th>商户名称</th><th>手机号</th><th>支付宝账号</th><th>推荐码</th><th>开放API</th><th>金额浮动</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>M20240001</td><td>张三的店铺</td><td>138****8888</td><td>zhang***@example.com</td><td>X8K2M9</td><td><span class="tag tag-green">已开通</span></td><td><span class="tag tag-green">启用</span></td><td><span class="tag tag-green">启用</span></td><td><a href="#">编辑</a> <a href="#">密钥</a> <a href="#">码牌</a> <a href="#" style="color:var(--danger)">删除</a></td></tr>
+              <tr><td>M20240002</td><td>李四商贸</td><td>139****9999</td><td>lisi***@example.com</td><td>Y3N7B2</td><td><span class="tag tag-gray">未开通</span></td><td><span class="tag tag-gray">停用</span></td><td><span class="tag tag-green">启用</span></td><td><a href="#">编辑</a> <a href="#">密钥</a> <a href="#">码牌</a> <a href="#" style="color:var(--danger)">删除</a></td></tr>
+              <tr><td>M20240003</td><td>王五科技</td><td>136****6666</td><td>wang***@example.com</td><td>-</td><td><span class="tag tag-green">已开通</span></td><td><span class="tag tag-green">启用</span></td><td><span class="tag tag-gray">停用</span></td><td><a href="#">编辑</a> <a href="#">密钥</a> <a href="#">码牌</a> <a href="#" style="color:var(--danger)">删除</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 提现审核 -->
+      <div id="a-audit" class="page-section">
+        <div class="page-title">提现审核 <span class="badge">3</span></div>
+        <div class="card">
+          <table>
+            <thead><tr><th>申请编号</th><th>商户名称</th><th>提现金额</th><th>支付宝账号</th><th>申请时间</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>WD20240809001</td><td>张三的店铺</td><td>¥2,000.00</td><td>zhang***@example.com</td><td>2024-08-09 15:00</td><td><span class="tag tag-orange">待审核</span></td>
+                <td><button class="btn-primary btn-xs" onclick="openModal('modal-audit-pass')">通过</button> <button class="btn-danger btn-xs" onclick="openModal('modal-audit-reject')">驳回</button></td></tr>
+              <tr><td>WD20240808003</td><td>李四商贸</td><td>¥1,500.00</td><td>lisi***@example.com</td><td>2024-08-08 16:30</td><td><span class="tag tag-green">已通过</span></td><td><a href="#">查看详情</a></td></tr>
+              <tr><td>WD20240807005</td><td>王五科技</td><td>¥800.00</td><td>wang***@example.com</td><td>2024-08-07 14:20</td><td><span class="tag tag-red">已驳回</span></td><td><a href="#">查看详情</a></td></tr>
+            </tbody>
+          </table>
+          <div class="timeline" style="margin-top:20px">
+            <div class="card-header">审核记录</div>
+            <div class="timeline-item"><div class="time">2024-08-07 16:45</div><div class="desc">管理员 Admin 驳回了 王五科技 提现申请 ¥800.00，原因：佣金数据异常</div></div>
+            <div class="timeline-item"><div class="time">2024-08-08 17:00</div><div class="desc">管理员 Admin 通过了 李四商贸 提现申请 ¥1,500.00</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 支付宝配置 -->
+      <div id="a-alipay" class="page-section">
+        <div class="page-title">支付宝配置</div>
+        <div class="card">
+          <div class="card-header">当前配置</div>
+          <div class="config-form">
+            <div class="form-item"><label>配置类型</label>
+              <div class="radio-group">
+                <label><input type="radio" name="configType" value="key" checked onchange="switchAlipayMode()"> 秘钥模式</label>
+                <label><input type="radio" name="configType" value="cert" onchange="switchAlipayMode()"> 证书模式</label>
+              </div>
+            </div>
+
+            <!-- 秘钥模式字段 -->
+            <div id="alipay-key-fields">
+              <div class="form-item"><label>AppID *</label><input type="text" placeholder="支付宝开放平台应用ID"></div>
+              <div class="form-item"><label>商户UID（PID）*</label><input type="text" placeholder="支付宝商户UID/合作伙伴ID"></div>
+              <div class="form-item"><label>支付宝私钥</label><textarea rows="3" placeholder="请输入支付宝商户私钥">-----BEGIN RSA PRIVATE KEY-----
+MIIEpAIBAAKCAQEA...</textarea></div>
+              <div class="form-item"><label>支付宝公钥</label><textarea rows="3" placeholder="请输入支付宝公钥">-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0B...</textarea></div>
+              <div class="form-item"><label>应用公钥</label><textarea rows="3" placeholder="请输入应用公钥"></textarea></div>
+            </div>
+
+            <!-- 证书模式字段 -->
+            <div id="alipay-cert-fields" style="display:none">
+              <div class="form-item"><label>AppID *</label><input type="text" placeholder="支付宝开放平台应用ID"></div>
+              <div class="form-item"><label>商户UID（PID）*</label><input type="text" placeholder="支付宝商户UID/合作伙伴ID"></div>
+              <div class="form-item">
+                <label>应用证书 *</label>
+                <div class="file-upload">
+                  <label class="file-btn">📎 选择文件<input type="file" accept=".crt,.cer,.pem" onchange="updateFileName(this)"></label>
+                  <span class="file-name" id="cert-app-name">未选择文件</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:4px">支持 .crt / .cer / .pem 格式</div>
+              </div>
+              <div class="form-item">
+                <label>支付宝根证书 *</label>
+                <div class="file-upload">
+                  <label class="file-btn">📎 选择文件<input type="file" accept=".crt,.cer,.pem" onchange="updateFileName(this)"></label>
+                  <span class="file-name" id="cert-root-name">未选择文件</span>
+                </div>
+              </div>
+              <div class="form-item">
+                <label>私钥证书 *</label>
+                <div class="file-upload">
+                  <label class="file-btn">📎 选择文件<input type="file" accept=".p12,.pfx,.pem,.key" onchange="updateFileName(this)"></label>
+                  <span class="file-name" id="cert-pkey-name">未选择文件</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:4px">支持 .p12 / .pfx / .pem / .key 格式</div>
+              </div>
+            </div>
+
+            <div class="form-item"><label>状态</label>
+              <div class="radio-group"><label><input type="radio" name="alipayStatus" checked> 启用</label><label><input type="radio" name="alipayStatus"> 停用</label></div>
+            </div>
+            <div style="display:flex;gap:10px">
+              <button class="btn-primary">保存配置</button>
+              <button class="btn-default" style="background:var(--success);color:#fff">连通性测试</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 微信配置 -->
+      <div id="a-wechat" class="page-section">
+        <div class="page-title">微信支付配置</div>
+        <div class="card">
+          <div class="card-header">已保存的配置 (1)</div>
+          <table>
+            <thead><tr><th>配置名称</th><th>AppID</th><th>商户号</th><th>证书序列号</th><th>权重</th><th>状态</th><th>最后测试</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>默认微信配置</td><td>wx1234567890abcdef</td><td>1600000001</td><td>5A7B9C2D...</td><td>100</td><td><span class="tag tag-green">启用</span></td><td>2024-08-09 10:00</td><td><a href="#">测试</a> <a href="#">编辑</a> <a href="#" style="color:var(--danger)">删除</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-header">新增配置</div>
+          <div class="config-form">
+            <div class="form-item"><label>配置名称 *</label><input type="text" placeholder="用于区分不同微信支付配置"></div>
+            <div class="form-item"><label>AppID *</label><input type="text" placeholder="微信公众号/小程序 AppID"></div>
+            <div class="form-item"><label>商户号 *</label><input type="text" placeholder="微信支付商户号"></div>
+            <div class="form-item"><label>APIv3 密钥 *</label><input type="password" placeholder="微信支付 APIv3 密钥（32位）"></div>
+            <div class="form-item"><label>证书序列号 *</label><input type="text" placeholder="商户API证书序列号"></div>
+            <div class="form-item"><label>商户私钥 *</label><textarea rows="4" placeholder="商户私钥 PEM 内容（含 -----BEGIN PRIVATE KEY----- 头尾标记）"></textarea></div>
+            <div class="form-item"><label>权重</label><input type="number" value="100" placeholder="权重越高被选中概率越大，0=不使用"></div>
+            <div style="display:flex;gap:10px"><button class="btn-primary">保存配置</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 金额浮动配置 -->
+      <div id="a-amountfloat" class="page-section">
+        <div class="page-title">金额浮动配置</div>
+        <div class="card">
+          <div class="card-header">开放API订单金额浮动</div>
+          <div class="config-form">
+            <div class="form-item"><label>启用浮动</label>
+              <div class="radio-group"><label><input type="radio" name="floatEnabled" checked> 启用</label><label><input type="radio" name="floatEnabled"> 停用</label></div>
+            </div>
+            <div class="form-item"><label>最小浮动金额（元）</label><input type="number" value="0.01" step="0.01"></div>
+            <div class="form-item"><label>最大浮动金额（元）</label><input type="number" value="0.09" step="0.01"></div>
+            <div class="form-item"><label>浮动方向</label>
+              <div class="radio-group"><label><input type="radio" name="floatDir" checked> 上下随机</label><label><input type="radio" name="floatDir"> 只上浮</label><label><input type="radio" name="floatDir"> 只下浮</label></div>
+            </div>
+            <div class="form-item"><label>浮动判定主从</label>
+              <div class="radio-group"><label><input type="radio" name="judgeMode" checked> 商户为主</label><label><input type="radio" name="judgeMode"> 跳转/回调地址为主</label></div>
+            </div>
+            <div style="display:flex;gap:10px"><button class="btn-primary">保存</button></div>
+          </div>
+          <div style="margin-top:12px;padding:10px;background:#fffbe6;border-radius:var(--radius);font-size:12px;color:var(--warning)">
+            ⚠️ 仅对「开放API」创建的订单生效：金额在原始金额基础上随机上浮/下浮 [0.01 ~ 0.09] 元。收银台/码牌下单不受影响。
+          </div>
+        </div>
+      </div>
+
+      <!-- 返佣配置 -->
+      <div id="a-commconfig" class="page-section">
+        <div class="page-title">返佣配置</div>
+        <div class="card">
+          <div class="card-header">区间列表</div>
+          <div class="interval-table">
+            <table>
+              <thead><tr><th>最小金额（元）</th><th>最大金额（元）</th><th>返佣比例</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr><td>0.01</td><td>10.00</td><td>0.38%</td><td><button class="btn-default btn-xs" onclick="openModal('modal-interval')">编辑</button> <button class="btn-danger btn-xs">删除</button></td></tr>
+                <tr><td>10.01</td><td>50.00</td><td>0.50%</td><td><button class="btn-default btn-xs">编辑</button> <button class="btn-danger btn-xs">删除</button></td></tr>
+                <tr><td>50.01</td><td>200.00</td><td>0.65%</td><td><button class="btn-default btn-xs">编辑</button> <button class="btn-danger btn-xs">删除</button></td></tr>
+                <tr><td>200.01</td><td>不设上限</td><td>0.80%</td><td><button class="btn-default btn-xs">编辑</button> <button class="btn-danger btn-xs">删除</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:16px"><button class="btn-primary" onclick="openModal('modal-interval')">+ 新增区间</button></div>
+          <div style="margin-top:12px;padding:10px;background:#fffbe6;border-radius:var(--radius);font-size:12px;color:var(--warning)">
+            ⚠️ 修改配置仅对新生成的佣金生效，已有佣金不受影响。区间必须完整覆盖且不可重叠。
+          </div>
+        </div>
+      </div>
+
+      <!-- 用户管理 -->
+      <div id="a-users" class="page-section">
+        <div class="page-title">用户管理</div>
+        <div class="card">
+          <div class="search-bar">
+            <input type="text" placeholder="用户名/手机号">
+            <select><option value="">角色</option><option>管理员</option><option>商户用户</option></select>
+            <button class="btn-primary">查询</button>
+            <button class="btn-primary" style="background:var(--success)">+ 新增用户</button>
+          </div>
+          <table>
+            <thead><tr><th>用户名</th><th>手机号</th><th>角色</th><th>关联商户</th><th>创建时间</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>Admin</td><td>137****0000</td><td><span class="tag tag-red">管理员</span></td><td>-</td><td>2024-08-01</td><td><span class="tag tag-green">正常</span></td><td><a href="#">编辑</a> <a href="#" style="color:var(--danger)">停用</a></td></tr>
+              <tr><td>zhangsan_merchant</td><td>138****8888</td><td><span class="tag tag-blue">商户用户</span></td><td>张三的店铺</td><td>2024-08-01</td><td><span class="tag tag-green">正常</span></td><td><a href="#">编辑</a> <a href="#" style="color:var(--danger)">停用</a></td></tr>
+              <tr><td>lisi_merchant</td><td>139****9999</td><td><span class="tag tag-blue">商户用户</span></td><td>李四商贸</td><td>2024-08-03</td><td><span class="tag tag-green">正常</span></td><td><a href="#">编辑</a> <a href="#" style="color:var(--danger)">停用</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 统计分析 -->
+      <div id="a-stats" class="page-section">
+        <div class="page-title">统计分析</div>
+        <div class="stat-row">
+          <div class="stat-card"><div class="label">当日营收</div><div class="value">¥12,580</div></div>
+          <div class="stat-card"><div class="label">本周营收</div><div class="value">¥68,420</div></div>
+          <div class="stat-card"><div class="label">本月营收</div><div class="value">¥286,500</div></div>
+          <div class="stat-card"><div class="label">当日提现</div><div class="value">¥4,200</div></div>
+        </div>
+        <div style="display:flex;gap:16px">
+          <div class="card" style="flex:1">
+            <div class="card-header">商户订单排行 TOP10</div>
+            <table>
+              <thead><tr><th>排名</th><th>商户</th><th>订单数</th><th>总金额</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>张三的店铺</td><td>186</td><td>¥86,420</td></tr>
+                <tr><td>2</td><td>李四商贸</td><td>152</td><td>¥65,300</td></tr>
+                <tr><td>3</td><td>王五科技</td><td>128</td><td>¥48,900</td></tr>
+                <tr><td>4</td><td>赵六便利店</td><td>96</td><td>¥32,100</td></tr>
+                <tr><td>5</td><td>孙七数码</td><td>82</td><td>¥28,600</td></tr>
+              </tbody>
+            </table>
+            <div style="text-align:center;color:var(--text-muted);padding:8px">⋯ 查看更多 ⋯</div>
+          </div>
+          <div class="card" style="flex:1">
+            <div class="card-header">商户提现排行 TOP10</div>
+            <table>
+              <thead><tr><th>排名</th><th>商户</th><th>提现金额</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>张三的店铺</td><td>¥8,259</td></tr>
+                <tr><td>2</td><td>李四商贸</td><td>¥6,540</td></tr>
+                <tr><td>3</td><td>王五科技</td><td>¥4,820</td></tr>
+                <tr><td>4</td><td>赵六便利店</td><td>¥3,150</td></tr>
+                <tr><td>5</td><td>孙七数码</td><td>¥2,880</td></tr>
+              </tbody>
+            </table>
+            <div style="text-align:center;color:var(--text-muted);padding:8px">⋯ 查看更多 ⋯</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ==================== App 商户端：登录 ==================== -->
+<div id="page-app-merchant-login" class="page">
+  <div class="phone-frame-container">
+    <div class="phone-frame">
+      <div class="phone-status-bar">
+        <span class="time">9:41</span>
+        <span class="icons">●●●●○ &nbsp;WiFi &nbsp;🔋 85%</span>
+      </div>
+      <div class="phone-login-page">
+        <div class="phone-login-header">
+          <div class="pl-logo">💰</div>
+          <div class="pl-title">商户平台</div>
+          <div class="pl-sub">商户端 · 登录</div>
+        </div>
+        <div class="phone-login-form">
+          <div class="m-form-group"><label>手机号</label><input type="text" placeholder="请输入11位手机号" maxlength="11"></div>
+          <div class="m-form-group"><label>登录密码</label><input type="password" placeholder="请输入登录密码"></div>
+          <div class="pl-captcha">
+            <div class="pl-captcha-box">3YpQ7</div>
+            <div class="pl-captcha-hint">← 点击刷新，输入上方图形验证码</div>
+          </div>
+          <button class="m-btn-block m-btn-primary" onclick="showPage('page-app-merchant');initAppMerchantNav()">登 录</button>
+          <div class="pl-links">
+            <a href="#" onclick="showPage('page-register')">注册商户</a>
+          </div>
+          <div class="pl-links" style="margin-top:12px">
+            <a href="#" onclick="showPage('page-login')" style="color:var(--text-secondary);font-size:12px">PC端登录 →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== App 商户端：主界面（5 Tab） ==================== -->
+<div id="page-app-merchant" class="page">
+  <div class="phone-frame-container">
+    <div class="phone-frame">
+      <div class="phone-status-bar">
+        <span class="time">9:41</span>
+        <span class="icons">●●●●○ &nbsp;WiFi &nbsp;🔋 85%</span>
+      </div>
+      <!-- 主视图 -->
+      <div class="app-main-view" id="app-main-view">
+        <div class="phone-app-header" id="app-header-main">
+          <button class="back-btn" id="app-back-btn" onclick="appGoBack()">←</button>
+          <span id="app-header-title">工作台</span>
+        </div>
+        <div class="phone-app-content">
+
+          <!-- ===== Tab 1: 工作台 ===== -->
+          <div id="app-tab-dashboard" class="app-tab-section active">
+            <div class="m-welcome-card">
+              <div class="w-name">👋 你好, 张三</div>
+              <div class="w-merchant">商户号：M20240001</div>
+              <div class="w-date">2024-08-09 星期四</div>
+            </div>
+            <div class="m-stat-row">
+              <div class="m-stat-card"><div class="m-label">今日营收</div><div class="m-value">¥3,280</div><div class="m-sub" style="color:var(--success)">↑ 较昨日 12%</div></div>
+              <div class="m-stat-card"><div class="m-label">本周营收</div><div class="m-value">¥18,560</div><div class="m-sub">共 42 笔</div></div>
+              <div class="m-stat-card"><div class="m-label">本月营收</div><div class="m-value">¥86,420</div><div class="m-sub">共 186 笔</div></div>
+              <div class="m-stat-card"><div class="m-label">可提现佣金</div><div class="m-value" style="color:var(--success)">¥4,321</div><div class="m-sub">已提现 ¥2,150</div></div>
+            </div>
+            <div class="m-section-header">
+              <span class="m-section-title">📋 近期订单</span>
+              <span class="m-section-link" onclick="appSwitchTab('app-tab-orders')">查看全部 ›</span>
+            </div>
+            <div class="m-order-card" style="border-left-color:var(--success)"><div class="m-order-top"><span class="m-order-no">ORD20240809001</span><span class="m-order-amount">¥128.00</span></div><div class="m-order-meta"><span class="m-order-info">商品A</span><span class="tag tag-green" style="font-size:10px">已回调</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--primary)"><div class="m-order-top"><span class="m-order-no">ORD20240809002</span><span class="m-order-amount">¥256.00</span></div><div class="m-order-meta"><span class="m-order-info">商品B</span><span class="tag tag-blue" style="font-size:10px">已支付</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--success)"><div class="m-order-top"><span class="m-order-no">ORD20240809003</span><span class="m-order-amount">¥89.00</span></div><div class="m-order-meta"><span class="m-order-info">商品C</span><span class="tag tag-green" style="font-size:10px">已回调</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--danger)"><div class="m-order-top"><span class="m-order-no">ORD20240809004</span><span class="m-order-amount">¥520.00</span></div><div class="m-order-meta"><span class="m-order-info">商品A</span><span class="tag tag-red" style="font-size:10px">已退款</span></div></div>
+            <div class="m-order-card" style="border-left-color:#ccc"><div class="m-order-top"><span class="m-order-no">ORD20240809005</span><span class="m-order-amount">¥66.00</span></div><div class="m-order-meta"><span class="m-order-info">商品D</span><span class="tag tag-gray" style="font-size:10px">已失效</span></div></div>
+          </div>
+
+          <!-- ===== Tab 2: 订单 ===== -->
+          <div id="app-tab-orders" class="app-tab-section">
+            <div class="m-search-bar"><span class="m-search-icon">🔍</span><input type="text" placeholder="搜索订单号 / 产品名称"></div>
+            <div class="m-filter-chips">
+              <span class="m-chip active" onclick="appFilterOrders(this)">全部</span>
+              <span class="m-chip" onclick="appFilterOrders(this)">已支付</span>
+              <span class="m-chip" onclick="appFilterOrders(this)">已回调</span>
+              <span class="m-chip" onclick="appFilterOrders(this)">已退款</span>
+              <span class="m-chip" onclick="appFilterOrders(this)">已失效</span>
+            </div>
+            <div class="m-order-card" style="border-left-color:var(--success)"><div class="m-order-top"><span class="m-order-no">ORD20240809001</span><span class="m-order-amount">¥128.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-09 14:32:10</span><span class="tag tag-green" style="font-size:10px">已回调</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--primary)"><div class="m-order-top"><span class="m-order-no">ORD20240809008</span><span class="m-order-amount">¥256.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-09 14:18:05</span><span class="tag tag-blue" style="font-size:10px">已支付</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--success)"><div class="m-order-top"><span class="m-order-no">ORD20240808015</span><span class="m-order-amount">¥89.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-08 13:45:22</span><span class="tag tag-green" style="font-size:10px">已回调</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--danger)"><div class="m-order-top"><span class="m-order-no">ORD20240808012</span><span class="m-order-amount">¥520.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-08 11:20:00</span><span class="tag tag-red" style="font-size:10px">已退款</span></div></div>
+            <div class="m-order-card" style="border-left-color:#ccc"><div class="m-order-top"><span class="m-order-no">ORD20240807003</span><span class="m-order-amount">¥66.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-07 10:05:18</span><span class="tag tag-gray" style="font-size:10px">已失效</span></div></div>
+            <div class="m-order-card" style="border-left-color:var(--warning)"><div class="m-order-top"><span class="m-order-no">ORD20240807001</span><span class="m-order-amount">¥1,280.00</span></div><div class="m-order-meta"><span class="m-order-time">2024-08-07 09:30:00</span><span class="tag tag-orange" style="font-size:10px">支付失败</span></div></div>
+            <div style="text-align:center;padding:12px;color:var(--primary);font-size:13px;cursor:pointer">加载更多 (共86条) ›</div>
+          </div>
+
+          <!-- ===== Tab 3: 佣金 ===== -->
+          <div id="app-tab-commission" class="app-tab-section">
+            <div class="m-commission-summary">
+              <div class="m-cs-label">累计佣金</div>
+              <div class="m-cs-total">¥12,580.00</div>
+              <div class="m-cs-row">
+                <div class="m-cs-item"><div class="m-cs-val" style="color:var(--primary)">¥4,321.00</div><div class="m-cs-lbl">可提现</div></div>
+                <div class="m-cs-item"><div class="m-cs-val">¥8,259.00</div><div class="m-cs-lbl">已提现</div></div>
+                <div class="m-cs-item"><div class="m-cs-val" style="color:var(--warning)">¥2,000.00</div><div class="m-cs-lbl">审核中</div></div>
+              </div>
+            </div>
+            <button class="m-btn-block m-btn-primary" onclick="toggleWithdrawSheet()">发起提现</button>
+            <div class="m-commission-item"><div class="m-ci-left"><div class="m-ci-order">ORD20240809001</div><div class="m-ci-meta">比例 0.38% · 2024-08-09 14:42</div></div><div class="m-ci-right"><div class="m-ci-amount">¥0.49</div><div class="m-ci-status"><span class="tag tag-blue" style="font-size:10px">未提现</span></div></div></div>
+            <div class="m-commission-item"><div class="m-ci-left"><div class="m-ci-order">ORD20240808005</div><div class="m-ci-meta">比例 0.80% · 2024-08-08 11:30</div></div><div class="m-ci-right"><div class="m-ci-amount">¥8.00</div><div class="m-ci-status"><span class="tag tag-green" style="font-size:10px">已提现</span></div></div></div>
+            <div class="m-commission-item"><div class="m-ci-left"><div class="m-ci-order">ORD20240807012</div><div class="m-ci-meta">比例 0.65% · 2024-08-07 14:02</div></div><div class="m-ci-right"><div class="m-ci-amount">¥3.38</div><div class="m-ci-status"><span class="tag tag-green" style="font-size:10px">已提现</span></div></div></div>
+            <div class="m-commission-item"><div class="m-ci-left"><div class="m-ci-order">ORD20240806003</div><div class="m-ci-meta">比例 0.80% · 2024-08-06 20:12</div></div><div class="m-ci-right"><div class="m-ci-amount">¥20.00</div><div class="m-ci-status"><span class="tag tag-orange" style="font-size:10px">审核中</span></div></div></div>
+
+            <!-- Bottom Sheet: 提现 -->
+            <div class="m-bottom-sheet" id="withdraw-sheet">
+              <div class="m-bs-overlay" onclick="toggleWithdrawSheet()"></div>
+              <div class="m-bs-panel">
+                <div class="m-bs-handle"></div>
+                <div class="m-bs-title">发起提现</div>
+                <div class="m-bs-amount-display">
+                  <div class="m-bs-balance-label">可提现金额</div>
+                  <div class="m-bs-balance-value">¥4,321.00</div>
+                </div>
+                <div class="m-form-group"><label>提现金额 *</label><input type="number" placeholder="请输入提现金额" min="0.01" max="4321"></div>
+                <div class="m-form-group"><label>到账支付宝账号</label><div class="m-input-readonly">zhang***@example.com</div></div>
+                <div style="font-size:11px;color:var(--text-secondary);padding:8px;background:#fffbe6;border-radius:8px">⚠️ 提现需完善实名资料（真实姓名、身份证号）并经管理员审核，通过后打款</div>
+                <div class="m-bs-row">
+                  <button class="cancel-btn" onclick="toggleWithdrawSheet()">取消</button>
+                  <button class="confirm-btn">确认提现</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Tab 4: 码牌 ===== -->
+          <div id="app-tab-qrcode" class="app-tab-section">
+            <div class="m-qr-area">
+              <div class="m-qr-code"></div>
+              <div class="m-qr-merchant">张三的店铺</div>
+              <div class="m-qr-sub">商户号：M20240001 · 码牌永久有效</div>
+              <button class="m-btn-outline">📥 保存到相册</button>
+              <button class="m-btn-outline">📤 分享码牌</button>
+            </div>
+            <div class="m-guide" id="qr-guide">
+              <div class="m-guide-header" onclick="document.getElementById('qr-guide').classList.toggle('open')">
+                <span>📖 码牌使用说明</span>
+                <span class="m-guide-arrow">▼</span>
+              </div>
+              <div class="m-guide-body">
+                1. 用户使用微信或支付宝扫描上方二维码<br>
+                2. 进入收银台页面，输入付款金额<br>
+                3. 点击支付，调起微信或支付宝完成付款<br>
+                4. 支付成功后订单自动关联到本商户<br>
+                5. 码牌永久有效，无需更换
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== Tab 5: 我的 ===== -->
+          <div id="app-tab-profile" class="app-tab-section">
+            <div class="m-profile-card">
+              <div class="m-avatar">👤</div>
+              <div class="m-p-name">张三</div>
+              <div class="m-p-phone">138****8888</div>
+            </div>
+            <div class="m-menu-list">
+              <div class="m-menu-item" onclick="appOpenSubPage('profile-edit')"><span>商户信息</span><span class="m-chevron">›</span></div>
+              <div class="m-menu-item" onclick="appOpenSubPage('profile-password')"><span>修改密码</span><span class="m-chevron">›</span></div>
+              <div class="m-menu-item"><span>关于平台</span><span class="m-chevron">›</span></div>
+            </div>
+            <div class="m-menu-list">
+              <div class="m-menu-item danger" onclick="showPage('page-app-merchant-login')">退出登录</div>
+            </div>
+          </div>
+
+        </div><!-- /phone-app-content -->
+
+        <!-- Bottom Nav -->
+        <div class="phone-bottom-nav">
+          <button class="tab-item active" data-tab="app-tab-dashboard" data-title="工作台" onclick="appSwitchTab('app-tab-dashboard')"><span class="tab-icon">📊</span>工作台</button>
+          <button class="tab-item" data-tab="app-tab-orders" data-title="我的订单" onclick="appSwitchTab('app-tab-orders')"><span class="tab-icon">📋</span>订单</button>
+          <button class="tab-item" data-tab="app-tab-commission" data-title="佣金列表" onclick="appSwitchTab('app-tab-commission')"><span class="tab-icon">💰</span>佣金</button>
+          <button class="tab-item" data-tab="app-tab-qrcode" data-title="收款码牌" onclick="appSwitchTab('app-tab-qrcode')"><span class="tab-icon">📱</span>码牌</button>
+          <button class="tab-item" data-tab="app-tab-profile" data-title="我的" onclick="appSwitchTab('app-tab-profile')"><span class="tab-icon">👤</span>我的</button>
+        </div>
+      </div><!-- /app-main-view -->
+
+      <!-- 子页面：商户信息编辑 -->
+      <div class="app-sub-page" id="app-sub-profile-edit">
+        <div class="phone-app-header">
+          <button class="back-btn show" onclick="appCloseSubPage()">←</button>
+          <span>商户信息</span>
+        </div>
+        <div class="phone-app-content">
+          <div class="m-form-card">
+            <div class="m-form-group"><label>商户名称</label><input type="text" value="张三的店铺"></div>
+            <div class="m-form-group"><label>商户号</label><input type="text" value="M20240001" disabled></div>
+            <div class="m-form-group"><label>手机号</label><input type="text" value="138****8888"></div>
+            <div class="m-form-group"><label>支付宝提现账号</label><input type="text" value="zhangsan@example.com"></div>
+            <div class="m-form-group"><label>推荐码</label><input type="text" value="X8K2M9" disabled></div>
+          </div>
+          <button class="m-btn-block m-btn-primary" onclick="appCloseSubPage()">保存修改</button>
+          <button class="m-btn-block m-btn-outline" onclick="appCloseSubPage();appOpenSubPage('profile-password')">修改密码</button>
+        </div>
+      </div>
+
+      <!-- 子页面：修改密码 -->
+      <div class="app-sub-page" id="app-sub-profile-password">
+        <div class="phone-app-header">
+          <button class="back-btn show" onclick="appCloseSubPage()">←</button>
+          <span>修改密码</span>
+        </div>
+        <div class="phone-app-content">
+          <div class="m-form-card">
+            <div class="m-form-group"><label>原密码 *</label><input type="password" placeholder="请输入原密码"></div>
+            <div class="m-form-group"><label>新密码 *</label><input type="password" placeholder="8-20位，含字母+数字"></div>
+            <div class="m-form-group"><label>确认新密码 *</label><input type="password" placeholder="再次输入新密码"></div>
+          </div>
+          <button class="m-btn-block m-btn-primary" onclick="appCloseSubPage()">确认修改</button>
+        </div>
+      </div>
+
+    </div><!-- /phone-frame -->
+  </div><!-- /phone-frame-container -->
+</div>
+
+<!-- ==================== App 用户端：收银台（4 状态） ==================== -->
+<div id="page-app-cashier" class="page">
+  <div class="phone-frame-container">
+    <div class="phone-frame">
+      <div class="phone-status-bar">
+        <span class="time">9:41</span>
+        <span class="icons">●●●●○ &nbsp;WiFi &nbsp;🔋 85%</span>
+      </div>
+      <!-- 状态1: 输入金额 -->
+      <div class="cashier-state active" id="cashier-input">
+        <div class="m-cashier-merchant">
+          <div class="m-cm-name">🏪 张三的店铺</div>
+          <div class="m-cm-id">商户号：M20240001</div>
+        </div>
+        <div class="m-cashier-amount">
+          <div class="m-ca-label">请输入付款金额</div>
+          <div class="m-ca-input-row">
+            <span class="m-ca-currency">¥</span>
+            <input type="number" id="cashier-amount-input" placeholder="0.00" step="0.01" min="0.01" value="128.00">
+          </div>
+          <div class="m-ca-note"><input type="text" placeholder="备注（选填）"></div>
+        </div>
+        <div style="padding:0 20px">
+          <button class="m-btn-block m-btn-primary" style="padding:14px;font-size:17px" onclick="setCashierState('loading')">确认支付</button>
+        </div>
+        <div class="m-cashier-footnote">支付服务由微信/支付宝提供</div>
+      </div>
+      <!-- 状态2: 处理中 -->
+      <div class="cashier-state" id="cashier-loading">
+        <div class="m-loading-spinner"></div>
+        <div class="m-loading-text">正在处理支付...</div>
+        <div class="m-loading-sub">请稍候，不要关闭页面</div>
+      </div>
+      <!-- 状态3: 支付成功 -->
+      <div class="cashier-state" id="cashier-success">
+        <div class="m-result-icon success">✓</div>
+        <div class="m-result-title">支付成功</div>
+        <div class="m-result-amount">¥128.00</div>
+        <div class="m-result-info">订单号：ORD20240809001</div>
+        <div class="m-result-info">支付时间：2024-08-09 14:32:10</div>
+        <div style="padding:20px">
+          <button class="m-btn-block m-btn-primary" onclick="setCashierState('input')">完 成</button>
+        </div>
+      </div>
+      <!-- 状态4: 支付失败 -->
+      <div class="cashier-state" id="cashier-failure">
+        <div class="m-result-icon fail">✕</div>
+        <div class="m-result-title">支付失败</div>
+        <div class="m-result-info">支付宝返回错误</div>
+        <div class="m-result-info">请稍后重试或联系商户</div>
+        <div style="padding:20px">
+          <button class="m-btn-block m-btn-primary" onclick="setCashierState('loading')">重新支付</button>
+          <div style="text-align:center;margin-top:12px">
+            <a href="#" onclick="setCashierState('input')" style="color:var(--text-secondary);font-size:13px">返回修改金额</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 收银台页面（旧版保留兼容） ==================== -->
+<div id="page-cashier" class="page cashier-body">
+  <div class="cashier-card">
+    <div class="merchant-bar">
+      <div class="m-name">🏪 张三的店铺</div>
+      <div style="font-size:11px;opacity:.85;margin-top:4px">商户号：M20240001</div>
+    </div>
+    <div class="cashier-body-inner">
+      <div class="amount-section">
+        <label>请输入付款金额</label>
+        <div class="amount-input">
+          <span class="currency">¥</span>
+          <input type="number" placeholder="0.00" step="0.01" min="0.01" value="128.00">
+        </div>
+      </div>
+      <button class="pay-btn">确认支付</button>
+      <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--text-muted)">
+        支付服务由微信/支付宝提供
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：提现申请 ==================== -->
+<div id="modal-withdraw" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">发起提现 <button class="close-btn" onclick="closeModal('modal-withdraw')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>可提现金额</label><input type="text" value="¥4,321.00" disabled style="background:#f5f5f5;font-size:18px;font-weight:700;color:var(--success)"></div>
+      <div class="form-item"><label>提现金额 *</label><input type="number" placeholder="请输入提现金额" min="0.01" max="4321"></div>
+      <div class="form-item"><label>提现至支付宝账号</label><input type="text" value="zhang***@example.com" disabled style="background:#f5f5f5"></div>
+      <div style="font-size:12px;color:var(--text-secondary);padding:8px;background:#fffbe6;border-radius:var(--radius)">
+        ⚠️ 提现需完善实名资料（真实姓名、身份证号）并经管理员审核，审核通过后金额将转入您的支付宝账号。
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-withdraw')">取消</button>
+      <button class="btn-primary">确认提现</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：修改密码 -->
+<div id="modal-password" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">修改密码 <button class="close-btn" onclick="closeModal('modal-password')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>原密码 *</label><input type="password" placeholder="请输入原密码"></div>
+      <div class="form-item"><label>新密码 *</label><input type="password" placeholder="8-20位，含字母+数字"></div>
+      <div class="form-item"><label>确认新密码 *</label><input type="password" placeholder="再次输入新密码"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-password')">取消</button>
+      <button class="btn-primary">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：提现审核通过 -->
+<div id="modal-audit-pass" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">审核通过确认 <button class="close-btn" onclick="closeModal('modal-audit-pass')">✕</button></div>
+    <div class="modal-body">
+      <p style="margin-bottom:12px">确认通过 张三的店铺 的提现申请？</p>
+      <div style="padding:12px;background:#f6ffed;border-radius:var(--radius);font-size:13px">
+        提现金额：<strong>¥2,000.00</strong><br>
+        支付宝账号：zhang***@example.com
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-audit-pass')">取消</button>
+      <button class="btn-primary" style="background:var(--success)">确认通过</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：提现审核驳回 -->
+<div id="modal-audit-reject" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">驳回提现申请 <button class="close-btn" onclick="closeModal('modal-audit-reject')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>驳回原因 *</label><textarea rows="3" placeholder="请填写驳回原因"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-audit-reject')">取消</button>
+      <button class="btn-danger">确认驳回</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：新增/编辑返佣区间 -->
+<div id="modal-interval" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">返佣区间 <button class="close-btn" onclick="closeModal('modal-interval')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>最小金额（元）</label><input type="number" step="0.01" placeholder="0.00"></div>
+      <div class="form-item"><label>最大金额（元）</label><input type="number" step="0.01" placeholder="100.00"></div>
+      <div class="form-item"><label>返佣比例（%）</label><input type="number" step="0.01" placeholder="3"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-interval')">取消</button>
+      <button class="btn-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：新增商户 -->
+<div id="modal-merchant" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">新增商户 <button class="close-btn" onclick="closeModal('modal-merchant')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-item"><label>商户名称 *</label><input type="text" placeholder="请输入商户名称"></div>
+      <div class="form-item"><label>手机号 *</label><input type="text" placeholder="请输入手机号"></div>
+      <div class="form-item"><label>支付宝账号 *</label><input type="text" placeholder="请输入支付宝提现账号"></div>
+      <div class="form-item"><label>真实姓名</label><input type="text" placeholder="请输入真实姓名"></div>
+      <div class="form-item"><label>身份证号</label><input type="text" placeholder="请输入身份证号"></div>
+      <div class="form-item"><label>初始密码 *</label><input type="password" placeholder="设置初始登录密码"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-default" onclick="closeModal('modal-merchant')">取消</button>
+      <button class="btn-primary">确认创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 导航 ==================== -->
+<div style="position:fixed;bottom:8px;right:8px;display:flex;flex-direction:column;gap:3px;z-index:9999;font-size:10px">
+  <div style="display:flex;gap:3px">
+    <button class="btn-xs btn-primary" onclick="showPage('page-register')" style="opacity:.75">PC注册</button>
+    <button class="btn-xs btn-primary" onclick="showPage('page-login')" style="opacity:.75">PC登录</button>
+    <button class="btn-xs btn-primary" onclick="showPage('page-merchant');switchRole('merchant')" style="opacity:.75">PC商户</button>
+    <button class="btn-xs btn-primary" onclick="showPage('page-admin-login')" style="opacity:.75">管理登录</button>
+    <button class="btn-xs btn-primary" onclick="showPage('page-admin');switchRole('admin')" style="opacity:.75">PC管理</button>
+  </div>
+  <div style="display:flex;gap:3px">
+    <button class="btn-xs" onclick="showPage('page-app-merchant-login')" style="opacity:.75;background:#ff9800;color:#fff">App登录</button>
+    <button class="btn-xs" onclick="showPage('page-app-merchant');initAppMerchantNav()" style="opacity:.75;background:#ff9800;color:#fff">App商户</button>
+    <button class="btn-xs" onclick="showPage('page-app-cashier');setCashierState('input')" style="opacity:.75;background:var(--success);color:#fff">App收银</button>
+  </div>
+</div>
+
+<script>
+// 页面切换
+function showPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById(pageId);
+  if (target) target.classList.add('active');
+}
+
+// 角色切换
+function switchRole(role) {
+  if (role === 'merchant') {
+    initMerchantNav();
+  } else if (role === 'admin') {
+    initAdminNav();
+  }
+}
+
+// 商户端导航
+let _merchantNavInited = false;
+function initMerchantNav() {
+  const main = document.getElementById('page-merchant');
+  if (!main || _merchantNavInited) return;
+  const items = main.querySelectorAll('.menu-item');
+  const sections = main.querySelectorAll('.page-section');
+
+  items.forEach(item => {
+    item.addEventListener('click', function() {
+      items.forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+      const target = this.dataset.page;
+      sections.forEach(s => s.classList.remove('active'));
+      const targetSection = document.getElementById(target);
+      if (targetSection) targetSection.classList.add('active');
+    });
+  });
+  _merchantNavInited = true;
+}
+
+// 管理端导航
+let _adminNavInited = false;
+function initAdminNav() {
+  const main = document.getElementById('page-admin');
+  if (!main || _adminNavInited) return;
+  const items = main.querySelectorAll('.menu-item');
+  const sections = main.querySelectorAll('.page-section');
+
+  items.forEach(item => {
+    item.addEventListener('click', function() {
+      items.forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+      const target = this.dataset.page;
+      sections.forEach(s => s.classList.remove('active'));
+      const targetSection = document.getElementById(target);
+      if (targetSection) targetSection.classList.add('active');
+    });
+  });
+  _adminNavInited = true;
+}
+
+// 弹窗
+function openModal(id) {
+  document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('active');
+  });
+});
+
+// 短信倒计时
+function smsCountdown(btn) {
+  let sec = 60;
+  btn.disabled = true;
+  btn.textContent = sec + 's后重发';
+  const timer = setInterval(() => {
+    sec--;
+    btn.textContent = sec + 's后重发';
+    if (sec <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = '获取验证码'; }
+  }, 1000);
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', () => {
+  initMerchantNav();
+  initAdminNav();
+});
+
+// 支付宝配置模式切换
+function switchAlipayMode() {
+  const certRadio = document.querySelector('input[name="configType"][value="cert"]');
+  const keyFields = document.getElementById('alipay-key-fields');
+  const certFields = document.getElementById('alipay-cert-fields');
+  if (certRadio && certRadio.checked) {
+    keyFields.style.display = 'none';
+    certFields.style.display = 'block';
+  } else {
+    keyFields.style.display = 'block';
+    certFields.style.display = 'none';
+  }
+}
+
+// 文件选择后显示文件名
+function updateFileName(input) {
+  const fileName = input.files[0] ? input.files[0].name : '未选择文件';
+  const span = input.parentElement.nextElementSibling;
+  if (span && span.classList.contains('file-name')) {
+    span.textContent = fileName;
+  }
+}
+
+// ========== App 商户端：Tab 切换 ==========
+let appCurrentTab = 'app-tab-dashboard';
+let appSubPageStack = [];
+
+function initAppMerchantNav() {
+  appCurrentTab = 'app-tab-dashboard';
+  appSubPageStack = [];
+  // Reset to main view
+  const mainView = document.getElementById('app-main-view');
+  if (mainView) mainView.classList.remove('hidden');
+  // Close any open sub-pages
+  document.querySelectorAll('#page-app-merchant .app-sub-page').forEach(p => p.classList.remove('active'));
+  // Reset tabs
+  appSwitchTab('app-tab-dashboard');
+  // Reset header
+  const backBtn = document.getElementById('app-back-btn');
+  if (backBtn) backBtn.classList.remove('show');
+  const title = document.getElementById('app-header-title');
+  if (title) title.textContent = '工作台';
+}
+
+function appSwitchTab(tabId) {
+  const frame = document.querySelector('#page-app-merchant .phone-frame');
+  if (!frame) return;
+  // Deactivate all tabs
+  frame.querySelectorAll('.app-tab-section').forEach(s => s.classList.remove('active'));
+  frame.querySelectorAll('.phone-bottom-nav .tab-item').forEach(t => t.classList.remove('active'));
+  // Activate target
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+  const navItem = frame.querySelector(`.phone-bottom-nav .tab-item[data-tab="${tabId}"]`);
+  if (navItem) {
+    navItem.classList.add('active');
+    const title = document.getElementById('app-header-title');
+    if (title) title.textContent = navItem.dataset.title || '工作台';
+  }
+  appCurrentTab = tabId;
+  // Ensure main view visible
+  const mainView = document.getElementById('app-main-view');
+  if (mainView) mainView.classList.remove('hidden');
+  document.querySelectorAll('#page-app-merchant .app-sub-page').forEach(p => p.classList.remove('active'));
+  const backBtn = document.getElementById('app-back-btn');
+  if (backBtn) backBtn.classList.remove('show');
+  // Scroll content to top
+  const content = frame.querySelector('.phone-app-content');
+  if (content) content.scrollTop = 0;
+}
+
+// ========== App 商户端：子页面导航 ==========
+function appOpenSubPage(subId) {
+  const frame = document.querySelector('#page-app-merchant .phone-frame');
+  if (!frame) return;
+  const mainView = document.getElementById('app-main-view');
+  const target = document.getElementById('app-sub-' + subId);
+  if (mainView) mainView.classList.add('hidden');
+  if (target) {
+    target.classList.add('active');
+    const content = target.querySelector('.phone-app-content');
+    if (content) content.scrollTop = 0;
+  }
+  const backBtn = document.getElementById('app-back-btn');
+  if (backBtn) backBtn.classList.add('show');
+  appSubPageStack.push(subId);
+}
+
+function appCloseSubPage() {
+  const frame = document.querySelector('#page-app-merchant .phone-frame');
+  if (!frame) return;
+  // Close all sub pages
+  document.querySelectorAll('#page-app-merchant .app-sub-page').forEach(p => p.classList.remove('active'));
+  // Show main view
+  const mainView = document.getElementById('app-main-view');
+  if (mainView) mainView.classList.remove('hidden');
+  appSubPageStack = [];
+  // Restore header
+  const backBtn = document.getElementById('app-back-btn');
+  if (backBtn) backBtn.classList.remove('show');
+  // Restore title for current tab
+  const navItem = frame.querySelector(`.phone-bottom-nav .tab-item[data-tab="${appCurrentTab}"]`);
+  const title = document.getElementById('app-header-title');
+  if (title && navItem) title.textContent = navItem.dataset.title || '工作台';
+}
+
+function appGoBack() {
+  if (appSubPageStack.length > 0) {
+    appCloseSubPage();
+  }
+}
+
+// ========== App 商户端：提现 Bottom Sheet ==========
+function toggleWithdrawSheet() {
+  const sheet = document.getElementById('withdraw-sheet');
+  if (sheet) sheet.classList.toggle('active');
+}
+
+// ========== App 商户端：订单筛选 ==========
+function appFilterOrders(chip) {
+  const frame = document.querySelector('#page-app-merchant .phone-frame');
+  if (!frame) return;
+  frame.querySelectorAll('#app-tab-orders .m-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+}
+
+// ========== App 用户端：收银台状态机 ==========
+function setCashierState(state) {
+  const frame = document.querySelector('#page-app-cashier .phone-frame');
+  if (!frame) return;
+  frame.querySelectorAll('.cashier-state').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('cashier-' + state);
+  if (target) target.classList.add('active');
+  // Demo: auto-transition from loading to success
+  if (state === 'loading') {
+    clearTimeout(window._cashierTimer);
+    window._cashierTimer = setTimeout(() => {
+      setCashierState(Math.random() > 0.2 ? 'success' : 'failure');
+    }, 2000);
+  }
+  if (state === 'input') {
+    clearTimeout(window._cashierTimer);
+  }
+}
+</script>
+
+</body>
+</html>
