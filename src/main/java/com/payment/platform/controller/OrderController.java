@@ -12,6 +12,7 @@ import com.payment.platform.entity.Merchant;
 import com.payment.platform.entity.Order;
 import com.payment.platform.mapper.MerchantMapper;
 import com.payment.platform.mapper.OrderMapper;
+import com.payment.platform.service.AlipayPaymentService;
 import com.payment.platform.service.NotifyCallbackService;
 import com.payment.platform.service.OpenApiService;
 import com.payment.platform.service.OrderService;
@@ -39,6 +40,7 @@ public class OrderController {
     private final MerchantMapper merchantMapper;
     private final NotifyCallbackService notifyCallbackService;
     private final OpenApiService openApiService;
+    private final AlipayPaymentService alipayPaymentService;
 
     @Operation(summary = "收银台创建订单（公开接口）— 创建本地订单并获取支付参数")
     @PostMapping("/create")
@@ -50,8 +52,17 @@ public class OrderController {
         String remark = (String) params.getOrDefault("remark", "");
         // 支付通道: ALIPAY 或 WECHAT（前端根据 UA 检测传入）
         String payChannel = ((String) params.getOrDefault("payChannel", "ALIPAY")).toUpperCase();
-        // 支付宝交易类型: WAP(手机网站支付,默认) / F2F(当面付)；微信通道忽略
-        String tradeType = ((String) params.getOrDefault("tradeType", "WAP")).toUpperCase();
+        // 支付宝交易类型: WAP(手机网站支付) / F2F(当面付)；微信通道忽略。
+        // 未显式指定时按启用配置自动路由：获取到当面付配置 → 当面付订单，获取到手机网站配置 → 手机网站订单
+        String tradeType = params.get("tradeType") != null
+                ? params.get("tradeType").toString().toUpperCase()
+                : null;
+        if (!StringUtils.hasText(tradeType)) {
+            tradeType = alipayPaymentService.resolveTradeType();
+        }
+        if (tradeType == null) {
+            tradeType = "WAP"; // 无启用配置时兜底，后续构建支付参数会报“没有启用的支付宝配置”
+        }
         String openid = (String) params.get("openid");
 
         // 1. 创建本地订单（标记支付通道 + 交易类型）

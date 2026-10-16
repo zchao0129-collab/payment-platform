@@ -197,36 +197,65 @@ public class StatisticsServiceImpl implements StatisticsService {
     }
 
     @Override
-    public List<Map<String, Object>> orderRankTop10() {
+    public List<Map<String, Object>> orderRankAll() {
+        LocalDate today = LocalDate.now();
+        LocalDateTime todayStart = today.atStartOfDay();
+        LocalDateTime yesterdayStart = today.minusDays(1).atStartOfDay();
+
+        // 全部已支付订单（已支付/已回调），按商户聚合今日/昨日/累计金额
         List<Order> orders = orderMapper.selectList(
                 new LambdaQueryWrapper<Order>()
                         .in(Order::getOrderStatus,
                                 OrderStatusEnum.PAID.getCode(),
-                                OrderStatusEnum.CALLBACK.getCode())
-                        .ge(Order::getCreatedAt, LocalDate.now().minusDays(30).atStartOfDay()));
+                                OrderStatusEnum.CALLBACK.getCode()));
 
-        Map<Long, Map<String, Object>> merchantMap = new LinkedHashMap<>();
+        Map<Long, Map<String, Object>> orderMap = new HashMap<>();
         for (Order o : orders) {
-            merchantMap.compute(o.getMerchantId(), (k, v) -> {
-                if (v == null) {
-                    v = new HashMap<>();
-                    v.put("merchantId", o.getMerchantId());
-                    v.put("merchantNo", o.getMerchantNo());
-                    v.put("totalAmount", BigDecimal.ZERO);
-                    v.put("orderCount", 0);
-                }
-                v.put("totalAmount", ((BigDecimal) v.get("totalAmount")).add(o.getOrderAmount()));
-                v.put("orderCount", (int) v.get("orderCount") + 1);
+            if (o.getMerchantId() == null) {
+                continue;
+            }
+            Map<String, Object> m = orderMap.computeIfAbsent(o.getMerchantId(), k -> {
+                Map<String, Object> v = new HashMap<>();
+                v.put("merchantId", k);
+                v.put("merchantNo", o.getMerchantNo());
+                v.put("todayAmount", BigDecimal.ZERO);
+                v.put("yesterdayAmount", BigDecimal.ZERO);
+                v.put("totalAmount", BigDecimal.ZERO);
+                v.put("orderCount", 0);
                 return v;
             });
+            BigDecimal amt = o.getOrderAmount() == null ? BigDecimal.ZERO : o.getOrderAmount();
+            m.put("totalAmount", ((BigDecimal) m.get("totalAmount")).add(amt));
+            m.put("orderCount", (int) m.get("orderCount") + 1);
+            LocalDateTime ct = o.getCreatedAt();
+            if (ct != null && !ct.isBefore(todayStart)) {
+                m.put("todayAmount", ((BigDecimal) m.get("todayAmount")).add(amt));
+            } else if (ct != null && !ct.isBefore(yesterdayStart)) {
+                m.put("yesterdayAmount", ((BigDecimal) m.get("yesterdayAmount")).add(amt));
+            }
         }
-        return merchantMap.values().stream()
-                .sorted(Comparator.comparing(m -> ((BigDecimal) m.get("totalAmount")).negate()))
-                .limit(10)
-                .peek(m -> {
-                    Merchant merchant = merchantMapper.selectById((Long) m.get("merchantId"));
-                    m.put("merchantName", merchant != null ? merchant.getMerchantName() : "");
-                })
+
+        // 全部商户（含无订单商户）
+        List<Merchant> merchants = merchantMapper.selectList(null);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Merchant merchant : merchants) {
+            Map<String, Object> m = orderMap.get(merchant.getId());
+            if (m == null) {
+                m = new HashMap<>();
+                m.put("merchantId", merchant.getId());
+                m.put("merchantNo", merchant.getMerchantNo());
+                m.put("todayAmount", BigDecimal.ZERO);
+                m.put("yesterdayAmount", BigDecimal.ZERO);
+                m.put("totalAmount", BigDecimal.ZERO);
+                m.put("orderCount", 0);
+            }
+            m.put("merchantName", merchant.getMerchantName());
+            result.add(m);
+        }
+
+        return result.stream()
+                .sorted(Comparator.comparing(
+                        (Map<String, Object> m) -> (BigDecimal) m.get("totalAmount")).reversed())
                 .collect(Collectors.toList());
     }
 

@@ -95,7 +95,7 @@ public class OpenApiServiceImpl implements OpenApiService {
         result.put("tradeType", tradeType);
         if (AlipayTradeTypeEnum.isF2F(tradeType)) {
             // 当面付：直接返回二维码内容，商户展示给顾客用支付宝 App 扫
-            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, productName);
+            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount);
             result.put("payUrl", f2f.getOrDefault("qrCode", ""));
         } else {
             result.put("payUrl", openApiBaseUrl + "/api/open/pay/" + order.getOrderNo());
@@ -151,11 +151,11 @@ public class OpenApiServiceImpl implements OpenApiService {
             result.put("mwebUrl", h5.get("mwebUrl"));
         } else if (AlipayTradeTypeEnum.isF2F(order.getTradeType())) {
             Map<String, String> f2f = alipayPaymentService.buildF2FPay(
-                    orderNo, order.getOrderAmount(), order.getProductName());
+                    orderNo, order.getOrderAmount());
             result.put("payUrl", f2f.getOrDefault("qrCode", ""));
         } else {
             Map<String, String> alipay = alipayPaymentService.buildWapPay(
-                    orderNo, order.getOrderAmount(), order.getProductName(), returnUrl);
+                    orderNo, order.getOrderAmount(), returnUrl);
             result.put("alipayForm", alipay.getOrDefault("alipayForm", ""));
         }
         return result;

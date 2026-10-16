@@ -24,10 +24,8 @@ release/
    cp application.yml.example application.yml
    # 编辑 application.yml，填入数据库/Redis/JWT/域名等真实配置
    ```
-   敏感项（数据库密码、Redis 密码、JWT 密钥）建议用环境变量注入，例如：
-   ```bash
-   export DB_PASSWORD=xxx REDIS_PASSWORD=xxx JWT_SECRET=xxx
-   ```
+   敏感项（数据库密码、Redis 密码、JWT 密钥）直接填明文即可（不使用环境变量）。
+   该文件含真实密码，不要提交 git，服务器上 `chmod 600` 保护权限。
 
 2. **启动 / 停止**
    ```bash
@@ -39,7 +37,7 @@ release/
 
 3. **配置优先级说明**
    启动脚本会以 `--spring.config.additional-location=file:config/application.yml` 加载外置配置，
-   覆盖 jar 内的默认值；环境变量 `${VAR}` 优先于文件默认值。
+   覆盖 jar 内的默认值。外置配置直接填明文即可。
 
 ## 二、前端部署
 

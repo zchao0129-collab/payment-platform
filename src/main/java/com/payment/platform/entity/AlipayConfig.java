@@ -14,6 +14,12 @@ public class AlipayConfig {
 
     private String configName;
 
+    /** 支付订单主题（商品标题），创建支付时展示给买家，为空时默认「用户充值」 */
+    private String subject;
+
+    /** 支付方式: WAP-手机网站支付, F2F-当面付 */
+    private String tradeType;
+
     /** 配置类型: 1-证书, 2-秘钥 */
     private Integer configType;
 

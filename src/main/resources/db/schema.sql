@@ -211,7 +211,9 @@ CREATE TABLE IF NOT EXISTS t_qrcode (
 CREATE TABLE IF NOT EXISTS t_alipay_config (
     id              BIGINT          AUTO_INCREMENT PRIMARY KEY,
     config_name     VARCHAR(64)     NOT NULL    COMMENT '配置名称',
+    subject         VARCHAR(128)    DEFAULT ''  COMMENT '支付订单主题(商品标题)，为空时默认"用户充值"',
     config_type     TINYINT         DEFAULT 2   COMMENT '配置类型: 1-证书, 2-秘钥',
+    trade_type      VARCHAR(16)     DEFAULT 'WAP' COMMENT '支付方式: WAP-手机网站支付, F2F-当面付',
     app_id          VARCHAR(32)     NOT NULL    COMMENT '支付宝AppId',
     uid             VARCHAR(32)     DEFAULT ''  COMMENT '商户UID(PID)',
     private_key     TEXT            NULL        COMMENT '应用私钥',
@@ -296,6 +298,32 @@ CREATE TABLE IF NOT EXISTS t_operation_log (
     KEY idx_user_id (user_id),
     KEY idx_created_at (created_at)
 ) ENGINE=InnoDB COMMENT='操作日志表';
+
+-- 智能体收款单表（支付宝 MCP Server）
+CREATE TABLE IF NOT EXISTS t_collection_order (
+    id                      BIGINT          AUTO_INCREMENT PRIMARY KEY,
+    order_id                VARCHAR(32)     NOT NULL    COMMENT '中台收款单号（对外 orderId）',
+    out_trade_no            VARCHAR(64)     NOT NULL    COMMENT '商户订单号（幂等键）',
+    subject                 VARCHAR(128)    NOT NULL    COMMENT '收款事由/商品标题',
+    amount_in_cents         BIGINT          NOT NULL    COMMENT '收款金额（分）',
+    scene                   VARCHAR(16)     DEFAULT 'precreate' COMMENT '场景: precreate-当面付, wap-手机网站',
+    status                  VARCHAR(32)     DEFAULT 'CREATED' COMMENT '状态: CREATED/WAIT_BUYER_PAY/TRADE_SUCCESS/TRADE_FINISHED/TRADE_CLOSED/REFUNDED',
+    qr_code                 VARCHAR(512)    DEFAULT ''  COMMENT '当面付二维码串',
+    pay_url                 VARCHAR(256)    DEFAULT ''  COMMENT 'wap 跳转链接',
+    alipay_trade_no         VARCHAR(64)     DEFAULT ''  COMMENT '支付宝交易号',
+    buyer_id                VARCHAR(64)     DEFAULT ''  COMMENT '付款人支付宝用户号（脱敏）',
+    gmt_payment             DATETIME        NULL        COMMENT '支付时间',
+    expire_time             DATETIME        NULL        COMMENT '过期时间',
+    refund_amount_in_cents  BIGINT          NULL        COMMENT '退款金额（分）',
+    refund_reason           VARCHAR(256)    DEFAULT ''  COMMENT '退款原因',
+    refund_time             DATETIME        NULL        COMMENT '退款时间',
+    created_at              DATETIME        DEFAULT CURRENT_TIMESTAMP,
+    updated_at              DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_collection_order_id (order_id),
+    UNIQUE KEY uk_collection_out_trade_no (out_trade_no),
+    KEY idx_collection_status (status),
+    KEY idx_collection_created_at (created_at)
+) ENGINE=InnoDB COMMENT='智能体收款单表';
 
 -- 插入默认管理员 (密码: admin123, BCrypt加密)
 INSERT INTO t_user (username, phone, password, role, status) VALUES

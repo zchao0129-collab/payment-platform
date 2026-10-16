@@ -262,11 +262,23 @@ async function submitPayment() {
       return
     }
 
-    // ── Handle Alipay ──
-    if (result?.alipayForm) {
+    // ── Handle Alipay：手机网站支付（自动提交表单）──
+    if (result?.payType === 'form') {
       sessionStorage.setItem('lastMerchantNo', merchant.merchantNo)
-      document.write(result.alipayForm)
+      document.write(result.payContent)
       document.close()
+      return
+    }
+
+    // ── Handle Alipay：当面付（直接打开支付宝支付链接）──
+    if (result?.payType === 'qrcode') {
+      if (!result.payContent) {
+        cashierState.value = 'error'
+        errorMsg.value = '获取支付链接失败，请重试'
+        return
+      }
+      sessionStorage.setItem('lastMerchantNo', merchant.merchantNo)
+      window.location.href = result.payContent
       return
     }
 

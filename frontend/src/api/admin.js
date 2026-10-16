@@ -28,7 +28,8 @@ export function toggleAlipayConfigStatus(id, status) {
   return request.put(`/admin/alipay-config/${id}/status`, null, { params: { status } })
 }
 
-export function testAlipayConnection(id) {
+/** 测试下单：用指定配置创建测试订单，返回 { orderNo, tradeType, payUrl } */
+export function createAlipayTestOrder(id) {
   return request.post(`/admin/alipay-config/${id}/test`)
 }
 

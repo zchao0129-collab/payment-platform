@@ -15,9 +15,9 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://8.149.135.251:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false
+    url: jdbc:mysql://8.149.143.164:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false
     username: payment_platform
-    password: xaKdBBGxNSprBrzw
+    password: ""
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
@@ -27,9 +27,9 @@ spring:
 
   data:
     redis:
-      host: 8.149.135.251
+      host: 8.149.143.164
       port: 6379
-      password: Czckiss!@#
+      password: ""
       database: 0
       timeout: 3000ms
       lettuce:
@@ -52,7 +52,7 @@ mybatis-plus:
 
 # JWT
 jwt:
-  secret: payment-platform-secret-key-must-be-at-least-256-bits-long-for-hs256
+  secret: dev-only-secret-change-me-in-production-0123456789abcdef
   access-token-expire: 86400
   refresh-token-expire: 604800
 

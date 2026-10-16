@@ -1,5 +1,9 @@
 package com.payment.platform.service;
 
+import com.payment.platform.dto.alipay.AlipayTradeCloseResult;
+import com.payment.platform.dto.alipay.AlipayTradeQueryResult;
+import com.payment.platform.dto.alipay.AlipayTradeRefundResult;
+
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -13,21 +17,41 @@ public interface AlipayPaymentService {
      *
      * @param orderNo   商户订单号
      * @param amount    支付金额
-     * @param subject   商品标题
      * @param returnUrl 支付完成后回跳页面（前端）
      * @return { "alipayForm": "<form>...</form>", "orderNo": "..." }
      */
-    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String subject, String returnUrl);
+    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl);
+
+    /**
+     * 用指定配置构建手机网站支付（WAP）请求（测试/指定配置下单用）
+     *
+     * @param configId 支付宝配置 ID，为 null 时按启用配置权重选取
+     * @return { "alipayForm": "<form>...</form>", "orderNo": "..." }
+     */
+    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl, Long configId);
 
     /**
      * 构建当面付（F2F）预下单请求，返回二维码内容
      *
      * @param orderNo 商户订单号
      * @param amount  支付金额
-     * @param subject 商品标题
      * @return { "qrCode": "https://qr.alipay.com/...", "orderNo": "..." }
      */
-    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String subject);
+    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount);
+
+    /**
+     * 用指定配置构建当面付（F2F）预下单请求（测试/指定配置下单用）
+     *
+     * @param configId 支付宝配置 ID，为 null 时按启用配置权重选取
+     * @return { "qrCode": "https://qr.alipay.com/...", "orderNo": "..." }
+     */
+    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, Long configId);
+
+    /**
+     * 解析当前应使用的支付宝交易类型：按权重取一个启用配置并返回其 tradeType（旧数据无值视为 WAP）。
+     * 无启用配置时返回 null。
+     */
+    String resolveTradeType();
 
     /**
      * 验证支付宝异步通知签名
@@ -44,4 +68,30 @@ public interface AlipayPaymentService {
      * @return true 验签通过
      */
     boolean verifyReturnSign(Map<String, String> params);
+
+    /**
+     * 查询支付宝交易状态（alipay.trade.query）
+     *
+     * @param outTradeNo 商户订单号
+     * @return 交易查询结果（success=false 时携带错误码/错误信息）
+     */
+    AlipayTradeQueryResult queryTrade(String outTradeNo);
+
+    /**
+     * 关闭未支付的支付宝交易（alipay.trade.cancel）
+     *
+     * @param outTradeNo 商户订单号
+     * @return 关闭结果
+     */
+    AlipayTradeCloseResult closeTrade(String outTradeNo);
+
+    /**
+     * 退款（alipay.trade.refund），支持全额/部分退款
+     *
+     * @param outTradeNo   商户订单号
+     * @param refundAmount 退款金额（元）
+     * @param reason       退款原因（可选）
+     * @return 退款结果
+     */
+    AlipayTradeRefundResult refundTrade(String outTradeNo, BigDecimal refundAmount, String reason);
 }

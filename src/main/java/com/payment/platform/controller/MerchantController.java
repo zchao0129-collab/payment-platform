@@ -80,10 +80,14 @@ public class MerchantController {
         return Result.success("修改成功");
     }
 
-    @Operation(summary = "[管理端] 获取商户码牌")
+    @Operation(summary = "[管理端] 获取商户码牌（无码牌时自动生成）")
     @GetMapping("/admin/{merchantId}/qrcode")
     public Result<Qrcode> adminQrcode(@PathVariable Long merchantId) {
         Qrcode qrcode = qrCodeService.getByMerchantId(merchantId);
+        // 商户尚无码牌时，自动为其生成
+        if (qrcode == null) {
+            qrcode = qrCodeService.generate(merchantId);
+        }
         return Result.ok(qrcode);
     }
 

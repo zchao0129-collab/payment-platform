@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: 8080
 
 spring:
   application:
@@ -15,9 +15,9 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${DB_URL:jdbc:mysql://localhost:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    url: jdbc:mysql://localhost:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false
+    username: root
+    password: ""
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
@@ -27,10 +27,9 @@ spring:
 
   data:
     redis:
-      host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      database: ${REDIS_DATABASE:0}
+      host: 127.0.0.1
+      port: 6379
+      database: 0
       timeout: 3000ms
       lettuce:
         pool:
@@ -52,18 +51,18 @@ mybatis-plus:
 
 # JWT
 jwt:
-  secret: ${JWT_SECRET:dev-only-secret-change-me-in-production-0123456789abcdef}
+  secret: dev-only-secret-change-me-in-production-0123456789abcdef
   access-token-expire: 86400
   refresh-token-expire: 604800
 
 # 收银台前端地址（用于码牌 URL 生成、支付结果页回跳）
 app:
-  cashier-base-url: ${CASHIER_BASE_URL:http://localhost:8080}
+  cashier-base-url: http://localhost:8080
   # 开放API对外域名（支付链接 payUrl / 支付完成跳转链接 的拼接基地址），按实际对外域名修改
-  open-api-base-url: ${OPEN_API_BASE_URL:http://localhost:8080}
+  open-api-base-url: http://localhost:8080
 
 file:
-  upload-path: ${UPLOAD_PATH:./upload}
+  upload-path: ./upload
 
 # Knife4j
 knife4j:
@@ -85,19 +84,31 @@ springdoc:
 alipay:
   gateway: https://openapi.alipay.com/gateway.do
   # 支付宝异步通知可达的公网地址（用于 notify_url）
-  notify-base-url: ${ALIPAY_NOTIFY_BASE_URL:http://localhost:8080}
+  notify-base-url: http://localhost:8080
   # 签名类型
   sign-type: RSA2
 
 # 微信支付配置
 wechat:
   pay-gateway: https://api.mch.weixin.qq.com
-  notify-base-url: ${WECHAT_NOTIFY_BASE_URL:http://localhost:8080}
+  notify-base-url: http://localhost:8080
 
 # 短信 (placeholder)
 sms:
   provider: aliyun
   aliyun:
-    access-key-id: ${SMS_ACCESS_KEY_ID:}
-    access-key-secret: ${SMS_ACCESS_KEY_SECRET:}
+    access-key-id: ""
+    access-key-secret: ""
     sign-name: 支付商户平台
+
+# 智能体收款单 MCP Server
+mcp:
+  enabled: true
+  # 接入鉴权 API Key（客户端以 Authorization: Bearer <api-key> 访问 /mcp）；为空则关闭鉴权（仅限本地调试）
+  api-key: ""
+  # 单笔收款金额上限（分），0=不限
+  max-amount-in-cents: 0
+  # 对外基地址（用于拼接 wap 场景跳转链接）
+  base-url: http://localhost:8080
+  # 传输方式（当前仅支持 streamable-http）
+  transport: streamable-http

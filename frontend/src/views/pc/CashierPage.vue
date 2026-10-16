@@ -138,6 +138,31 @@ async function submitPayment() {
     })
     paidAmount.value = val.toFixed(2)
     orderNo.value = result?.orderNo || ''
+
+    if (result?.payError) {
+      errorMsg.value = result.payError
+      cashierState.value = 'error'
+      return
+    }
+
+    // 手机网站支付：自动提交表单跳转支付宝收银台
+    if (result?.payType === 'form') {
+      document.write(result.payContent)
+      document.close()
+      return
+    }
+
+    // 当面付：直接打开支付宝支付链接
+    if (result?.payType === 'qrcode') {
+      if (!result.payContent) {
+        errorMsg.value = '获取支付链接失败，请重试'
+        cashierState.value = 'error'
+        return
+      }
+      window.location.href = result.payContent
+      return
+    }
+
     cashierState.value = 'success'
   } catch (e) {
     errorMsg.value = e.message || '创建订单失败，请重试'

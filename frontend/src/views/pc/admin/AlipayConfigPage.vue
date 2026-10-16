@@ -10,6 +10,9 @@
         <el-table-column prop="configType" label="类型" width="90">
           <template #default="{ row }">{{ row.configType === 2 ? '秘钥' : '证书' }}</template>
         </el-table-column>
+        <el-table-column prop="tradeType" label="支付方式" width="110">
+          <template #default="{ row }">{{ row.tradeType === 'F2F' ? '当面付' : '手机网站' }}</template>
+        </el-table-column>
         <el-table-column prop="appId" label="AppID" />
         <el-table-column prop="uid" label="商户UID" />
         <el-table-column prop="weight" label="权重" width="80" />
@@ -45,10 +48,19 @@
         <el-form-item label="配置名称 *">
           <el-input v-model="form.configName" placeholder="用于区分不同支付宝配置" />
         </el-form-item>
+        <el-form-item label="支付主题">
+          <el-input v-model="form.subject" placeholder="支付宝订单主题(商品标题)，留空默认「用户充值」" />
+        </el-form-item>
         <el-form-item label="配置类型">
           <el-radio-group v-model="form.configType" :disabled="!!editingId">
             <el-radio value="key">秘钥模式</el-radio>
             <el-radio value="cert">证书模式</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="支付方式">
+          <el-radio-group v-model="form.tradeType">
+            <el-radio value="WAP">手机网站支付</el-radio>
+            <el-radio value="F2F">当面付</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="AppID *">
@@ -125,6 +137,30 @@
         </el-form-item>
       </el-form>
     </div>
+
+    <!-- 测试订单结果弹窗（可复制支付链接） -->
+    <el-dialog v-model="testDialogVisible" title="测试订单" width="520px" append-to-body>
+      <div v-if="testResult">
+        <div class="test-row">
+          <span class="test-label">订单号</span>
+          <span class="test-value">{{ testResult.orderNo }}</span>
+        </div>
+        <div class="test-row">
+          <span class="test-label">支付方式</span>
+          <span class="test-value">{{ testResult.tradeType === 'F2F' ? '当面付' : '手机网站支付' }}</span>
+        </div>
+        <div class="test-row">
+          <span class="test-label">支付链接</span>
+        </div>
+        <div class="test-link-box">
+          <el-input v-model="testResult.payUrl" readonly />
+          <el-button type="primary" @click="copyTestUrl">复制</el-button>
+        </div>
+        <div class="test-tip">
+          {{ testResult.tradeType === 'F2F' ? '复制链接后用支付宝 App 扫码或打开即可完成支付' : '复制链接后在手机浏览器打开，将跳转支付宝收银台' }}
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -136,12 +172,14 @@ import {
   saveAlipayConfig,
   deleteAlipayConfig,
   toggleAlipayConfigStatus,
-  testAlipayConnection,
+  createAlipayTestOrder,
   uploadCertFile,
 } from '@/api/admin'
 
 const DEFAULT_FORM = {
   configName: '',
+  subject: '',
+  tradeType: 'WAP',
   configType: 'key',
   appId: '',
   uid: '',
@@ -160,6 +198,8 @@ const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(null) // track which cert field is uploading
 const editingId = ref(null)
+const testDialogVisible = ref(false)
+const testResult = ref(null)
 
 async function fetchConfigs() {
   loading.value = true
@@ -177,6 +217,8 @@ function editConfig(row) {
   editingId.value = row.id
   Object.assign(form, {
     configName: row.configName || '',
+    subject: row.subject || '',
+    tradeType: row.tradeType || 'WAP',
     configType: row.configType === 1 ? 'cert' : 'key',
     appId: row.appId || '',
     uid: row.uid || '',
@@ -234,7 +276,7 @@ async function save() {
 async function toggle(row) {
   const newStatus = row.status === 1 ? 2 : 1
   const actionText = newStatus === 1 ? '启用' : '停用'
-  const tip = newStatus === 1 ? `启用「${row.configName}」后，其他配置将被停用。` : `确定停用配置「${row.configName}」吗？`
+  const tip = newStatus === 1 ? `确定启用配置「${row.configName}」吗？` : `确定停用配置「${row.configName}」吗？`
   try {
     await ElMessageBox.confirm(tip, `确认${actionText}`, { type: 'warning' })
     await toggleAlipayConfigStatus(row.id, newStatus)
@@ -258,11 +300,22 @@ async function remove(row) {
 
 async function testConnection(row) {
   try {
-    await testAlipayConnection(row.id)
-    ElMessage.success('连通性测试通过')
-    fetchConfigs()
+    const res = await createAlipayTestOrder(row.id)
+    testResult.value = res
+    testDialogVisible.value = true
   } catch (e) {
-    ElMessage.error(e.message || '连通性测试失败')
+    ElMessage.error(e.message || '测试下单失败')
+  }
+}
+
+async function copyTestUrl() {
+  const url = testResult.value?.payUrl
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('已复制')
+  } catch {
+    ElMessage.error('复制失败，请手动复制')
   }
 }
 
@@ -278,5 +331,35 @@ onMounted(() => fetchConfigs())
 }
 .cert-field :deep(.el-input) {
   flex: 1;
+}
+
+.test-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.test-label {
+  width: 70px;
+  color: #999;
+  flex-shrink: 0;
+}
+.test-value {
+  color: #333;
+  word-break: break-all;
+}
+.test-link-box {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.test-link-box :deep(.el-input) {
+  flex: 1;
+}
+.test-tip {
+  font-size: 12px;
+  color: #999;
+  line-height: 1.6;
 }
 </style>

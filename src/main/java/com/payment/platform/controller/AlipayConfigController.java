@@ -54,11 +54,10 @@ public class AlipayConfigController {
         return Result.success(status == 1 ? "已启用" : "已停用");
     }
 
-    @Operation(summary = "连通性测试")
+    @Operation(summary = "测试下单（创建测试订单并返回支付链接）")
     @PostMapping("/{id}/test")
-    public Result<Boolean> testConnection(@PathVariable Long id) {
-        boolean ok = alipayConfigService.testConnection(id);
-        return Result.ok(ok ? "连接成功" : "连接失败", ok);
+    public Result<Map<String, Object>> testConnection(@PathVariable Long id) {
+        return Result.ok(alipayConfigService.createTestOrder(id));
     }
 
     @Operation(summary = "上传证书文件")

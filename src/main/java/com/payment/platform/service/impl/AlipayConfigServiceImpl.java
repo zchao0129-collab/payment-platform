@@ -1,26 +1,36 @@
 package com.payment.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.payment.platform.common.BusinessException;
+import com.payment.platform.enums.AlipayTradeTypeEnum;
 import com.payment.platform.entity.AlipayConfig;
+import com.payment.platform.entity.Merchant;
+import com.payment.platform.entity.Order;
 import com.payment.platform.mapper.AlipayConfigMapper;
+import com.payment.platform.mapper.MerchantMapper;
+import com.payment.platform.mapper.OrderMapper;
 import com.payment.platform.service.AlipayConfigService;
+import com.payment.platform.service.AlipayPaymentService;
+import com.payment.platform.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,6 +40,10 @@ import java.util.UUID;
 public class AlipayConfigServiceImpl implements AlipayConfigService {
 
     private final AlipayConfigMapper alipayConfigMapper;
+    private final OrderService orderService;
+    private final MerchantMapper merchantMapper;
+    private final OrderMapper orderMapper;
+    private final AlipayPaymentService alipayPaymentService;
 
     /** 证书文件允许的扩展名 */
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
@@ -41,6 +55,9 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
 
     @Value("${file.upload-path}")
     private String uploadPath;
+
+    @Value("${app.cashier-base-url}")
+    private String cashierBaseUrl;
 
     @Override
     public List<AlipayConfig> listAll() {
@@ -61,6 +78,9 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
             }
             if (config.getWeight() == null) {
                 config.setWeight(100);
+            }
+            if (config.getTradeType() == null) {
+                config.setTradeType(AlipayTradeTypeEnum.WAP.getCode());
             }
             alipayConfigMapper.insert(config);
             log.info("支付宝配置新增: id={}, status={}, weight={}", config.getId(), config.getStatus(), config.getWeight());
@@ -84,11 +104,7 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
         if (config == null) {
             throw new BusinessException("配置不存在");
         }
-        // 停用所有其他配置
-        alipayConfigMapper.update(null,
-                new LambdaUpdateWrapper<AlipayConfig>()
-                        .set(AlipayConfig::getStatus, 2));
-        // 启用当前配置
+        // 允许同时启用多个配置，仅启用当前配置
         config.setStatus(1);
         alipayConfigMapper.updateById(config);
         log.info("支付宝配置启用: id={}", id);
@@ -100,28 +116,53 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
         if (config == null) {
             throw new BusinessException("配置不存在");
         }
-        if (status == 1) {
-            // 启用: 先停用所有，再启用当前
-            alipayConfigMapper.update(null,
-                    new LambdaUpdateWrapper<AlipayConfig>()
-                            .set(AlipayConfig::getStatus, 2));
-            config.setStatus(1);
-        } else {
-            config.setStatus(2);
-        }
+        // 允许同时启用多个配置，仅切换当前配置状态
+        config.setStatus(status != null && status == 1 ? 1 : 2);
         alipayConfigMapper.updateById(config);
         log.info("支付宝配置状态更新: id={}, status={}", id, status);
     }
 
     @Override
-    public boolean testConnection(Long id) {
+    public Map<String, Object> createTestOrder(Long id) {
         AlipayConfig config = alipayConfigMapper.selectById(id);
         if (config == null) {
             throw new BusinessException("配置不存在");
         }
-        // TODO: 使用IJPay调用支付宝沙箱API验证连通性
-        log.info("支付宝连通性测试: appId={}", config.getAppId());
-        return true;
+
+        // 找一个可用商户用于创建测试订单
+        Merchant merchant = merchantMapper.selectOne(
+                new LambdaQueryWrapper<Merchant>()
+                        .eq(Merchant::getStatus, 1)
+                        .last("LIMIT 1"));
+        if (merchant == null) {
+            throw new BusinessException("暂无可用商户，无法创建测试订单");
+        }
+
+        String tradeType = StringUtils.hasText(config.getTradeType())
+                ? config.getTradeType() : AlipayTradeTypeEnum.WAP.getCode();
+        BigDecimal amount = new BigDecimal("0.01");
+
+        // 创建测试订单（使用该配置对应的支付方式）
+        Order order = orderService.createOrder(merchant.getId(), "支付宝配置测试",
+                amount, null, "配置[" + config.getConfigName() + "]测试订单");
+        order.setPayChannel("ALIPAY");
+        order.setTradeType(tradeType);
+        orderMapper.updateById(order);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("orderNo", order.getOrderNo());
+        result.put("tradeType", tradeType);
+        if (AlipayTradeTypeEnum.isF2F(tradeType)) {
+            // 当面付：返回二维码内容作为支付链接，可直接复制
+            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, id);
+            result.put("payUrl", f2f.getOrDefault("qrCode", ""));
+        } else {
+            // 手机网站支付：返回收银台支付页链接，打开后跳转支付宝收银台
+            result.put("payUrl", cashierBaseUrl + "/api/open/pay/" + order.getOrderNo());
+        }
+        log.info("支付宝配置测试订单创建: configId={}, tradeType={}, orderNo={}",
+                id, tradeType, order.getOrderNo());
+        return result;
     }
 
     @Override

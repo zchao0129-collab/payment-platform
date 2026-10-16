@@ -6,13 +6,26 @@ import com.alipay.api.CertAlipayRequest;
 import com.alipay.api.DefaultAlipayClient;
 import com.alipay.api.domain.AlipayTradeWapPayModel;
 import com.alipay.api.domain.AlipayTradePrecreateModel;
+import com.alipay.api.domain.AlipayTradeQueryModel;
+import com.alipay.api.domain.AlipayTradeCancelModel;
+import com.alipay.api.domain.AlipayTradeRefundModel;
 import com.alipay.api.internal.util.AlipaySignature;
 import com.alipay.api.request.AlipayTradeWapPayRequest;
 import com.alipay.api.request.AlipayTradePrecreateRequest;
+import com.alipay.api.request.AlipayTradeQueryRequest;
+import com.alipay.api.request.AlipayTradeCancelRequest;
+import com.alipay.api.request.AlipayTradeRefundRequest;
 import com.alipay.api.response.AlipayTradeWapPayResponse;
 import com.alipay.api.response.AlipayTradePrecreateResponse;
+import com.alipay.api.response.AlipayTradeQueryResponse;
+import com.alipay.api.response.AlipayTradeCancelResponse;
+import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.payment.platform.common.BusinessException;
+import com.payment.platform.dto.alipay.AlipayTradeCloseResult;
+import com.payment.platform.dto.alipay.AlipayTradeQueryResult;
+import com.payment.platform.dto.alipay.AlipayTradeRefundResult;
+import com.payment.platform.enums.AlipayTradeTypeEnum;
 import com.payment.platform.entity.AlipayConfig;
 import com.payment.platform.mapper.AlipayConfigMapper;
 import com.payment.platform.service.AlipayPaymentService;
@@ -28,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -65,9 +79,16 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
     // ======================== 对外接口 ========================
 
     @Override
-    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String subject, String returnUrl) {
-        // 1. 获取启用的支付宝配置
-        AlipayConfig cfg = getEnabledConfig();
+    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl) {
+        return buildWapPay(orderNo, amount, returnUrl, null);
+    }
+
+    @Override
+    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl, Long configId) {
+        // 1. 获取支付宝配置：指定 configId 时精确使用，否则按启用配置权重选取
+        AlipayConfig cfg = configId != null
+                ? getConfigById(configId)
+                : getEnabledConfig(AlipayTradeTypeEnum.WAP.getCode());
         if (cfg == null) {
             log.warn("没有启用的支付宝配置，无法创建支付订单");
             return Map.of("orderNo", orderNo, "alipayForm", "");
@@ -77,10 +98,11 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
         AlipayClient alipayClient = createAlipayClient(cfg);
 
         // 3. 构建 WAP 支付请求
+        String subject = cfg.getSubject();
         AlipayTradeWapPayModel model = new AlipayTradeWapPayModel();
         model.setOutTradeNo(orderNo);
         model.setTotalAmount(amount.toString());
-        model.setSubject(StringUtils.hasText(subject) ? subject : "扫码支付");
+        model.setSubject(StringUtils.hasText(subject) ? subject : "用户充值");
         model.setProductCode("QUICK_WAP_WAY");
         if (StringUtils.hasText(returnUrl)) {
             model.setQuitUrl(returnUrl);
@@ -110,9 +132,16 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
     }
 
     @Override
-    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String subject) {
-        // 1. 获取启用的支付宝配置
-        AlipayConfig cfg = getEnabledConfig();
+    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount) {
+        return buildF2FPay(orderNo, amount, null);
+    }
+
+    @Override
+    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, Long configId) {
+        // 1. 获取支付宝配置：指定 configId 时精确使用，否则按启用配置权重选取
+        AlipayConfig cfg = configId != null
+                ? getConfigById(configId)
+                : getEnabledConfig(AlipayTradeTypeEnum.F2F.getCode());
         if (cfg == null) {
             log.warn("没有启用的支付宝配置，无法创建当面付订单");
             return Map.of("orderNo", orderNo, "qrCode", "");
@@ -122,10 +151,11 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
         AlipayClient alipayClient = createAlipayClient(cfg);
 
         // 3. 构建当面付预下单请求
+        String subject = cfg.getSubject();
         AlipayTradePrecreateModel model = new AlipayTradePrecreateModel();
         model.setOutTradeNo(orderNo);
         model.setTotalAmount(amount.toString());
-        model.setSubject(StringUtils.hasText(subject) ? subject : "扫码支付");
+        model.setSubject(StringUtils.hasText(subject) ? subject : "用户充值");
 
         AlipayTradePrecreateRequest request = new AlipayTradePrecreateRequest();
         request.setBizModel(model);
@@ -147,6 +177,16 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
             log.error("调用支付宝当面付预下单异常: orderNo={}", orderNo, e);
             throw new BusinessException("创建当面付订单失败: " + e.getErrMsg());
         }
+    }
+
+    @Override
+    public String resolveTradeType() {
+        AlipayConfig cfg = getEnabledConfig();
+        if (cfg == null) {
+            return null;
+        }
+        String t = cfg.getTradeType();
+        return StringUtils.hasText(t) ? t : AlipayTradeTypeEnum.WAP.getCode();
     }
 
     @Override
@@ -199,6 +239,110 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
     @Override
     public boolean verifyReturnSign(Map<String, String> params) {
         return verifyNotifySign(params);
+    }
+
+    // ======================== 查询 / 关闭 / 退款（智能体收款单复用） ========================
+
+    @Override
+    public AlipayTradeQueryResult queryTrade(String outTradeNo) {
+        AlipayConfig cfg = getEnabledConfig();
+        if (cfg == null) {
+            log.warn("没有启用的支付宝配置，无法查询交易: outTradeNo={}", outTradeNo);
+            return AlipayTradeQueryResult.error("NO_CONFIG", "没有启用的支付宝配置");
+        }
+        AlipayClient client = createAlipayClient(cfg);
+
+        AlipayTradeQueryRequest request = new AlipayTradeQueryRequest();
+        AlipayTradeQueryModel model = new AlipayTradeQueryModel();
+        model.setOutTradeNo(outTradeNo);
+        request.setBizModel(model);
+
+        try {
+            AlipayTradeQueryResponse response = client.execute(request);
+            if (!response.isSuccess()) {
+                log.error("支付宝交易查询失败: outTradeNo={}, code={}, msg={}, subMsg={}",
+                        outTradeNo, response.getCode(), response.getMsg(), response.getSubMsg());
+                return AlipayTradeQueryResult.error(response.getCode(),
+                        StringUtils.hasText(response.getSubMsg()) ? response.getSubMsg() : response.getMsg());
+            }
+            return new AlipayTradeQueryResult(
+                    true, response.getCode(), response.getMsg(),
+                    response.getTradeStatus(), response.getTradeNo(),
+                    response.getBuyerUserId(), formatPayDate(response.getSendPayDate()),
+                    response.getTotalAmount(), response.getBuyerPayAmount());
+        } catch (AlipayApiException e) {
+            log.error("调用支付宝交易查询异常: outTradeNo={}", outTradeNo, e);
+            return AlipayTradeQueryResult.error("ALIPAY_EXCEPTION", e.getErrMsg());
+        }
+    }
+
+    @Override
+    public AlipayTradeCloseResult closeTrade(String outTradeNo) {
+        AlipayConfig cfg = getEnabledConfig();
+        if (cfg == null) {
+            log.warn("没有启用的支付宝配置，无法关闭交易: outTradeNo={}", outTradeNo);
+            return AlipayTradeCloseResult.error("NO_CONFIG", "没有启用的支付宝配置");
+        }
+        AlipayClient client = createAlipayClient(cfg);
+
+        AlipayTradeCancelRequest request = new AlipayTradeCancelRequest();
+        AlipayTradeCancelModel model = new AlipayTradeCancelModel();
+        model.setOutTradeNo(outTradeNo);
+        request.setBizModel(model);
+
+        try {
+            AlipayTradeCancelResponse response = client.execute(request);
+            if (!response.isSuccess()) {
+                log.error("支付宝交易关闭失败: outTradeNo={}, code={}, msg={}, subMsg={}",
+                        outTradeNo, response.getCode(), response.getMsg(), response.getSubMsg());
+                return AlipayTradeCloseResult.error(response.getCode(),
+                        StringUtils.hasText(response.getSubMsg()) ? response.getSubMsg() : response.getMsg());
+            }
+            return new AlipayTradeCloseResult(true, response.getCode(), response.getMsg(),
+                    response.getAction(), response.getRetryFlag());
+        } catch (AlipayApiException e) {
+            log.error("调用支付宝交易关闭异常: outTradeNo={}", outTradeNo, e);
+            return AlipayTradeCloseResult.error("ALIPAY_EXCEPTION", e.getErrMsg());
+        }
+    }
+
+    @Override
+    public AlipayTradeRefundResult refundTrade(String outTradeNo, BigDecimal refundAmount, String reason) {
+        AlipayConfig cfg = getEnabledConfig();
+        if (cfg == null) {
+            log.warn("没有启用的支付宝配置，无法退款: outTradeNo={}", outTradeNo);
+            return AlipayTradeRefundResult.error("NO_CONFIG", "没有启用的支付宝配置");
+        }
+        AlipayClient client = createAlipayClient(cfg);
+
+        AlipayTradeRefundRequest request = new AlipayTradeRefundRequest();
+        AlipayTradeRefundModel model = new AlipayTradeRefundModel();
+        model.setOutTradeNo(outTradeNo);
+        model.setRefundAmount(refundAmount.toString());
+        if (StringUtils.hasText(reason)) {
+            model.setRefundReason(reason);
+        }
+        request.setBizModel(model);
+
+        try {
+            AlipayTradeRefundResponse response = client.execute(request);
+            if (!response.isSuccess()) {
+                log.error("支付宝退款失败: outTradeNo={}, code={}, msg={}, subMsg={}",
+                        outTradeNo, response.getCode(), response.getMsg(), response.getSubMsg());
+                return AlipayTradeRefundResult.error(response.getCode(),
+                        StringUtils.hasText(response.getSubMsg()) ? response.getSubMsg() : response.getMsg());
+            }
+            return new AlipayTradeRefundResult(true, response.getCode(), response.getMsg(),
+                    response.getFundChange(), response.getRefundFee(), response.getTradeNo());
+        } catch (AlipayApiException e) {
+            log.error("调用支付宝退款异常: outTradeNo={}", outTradeNo, e);
+            return AlipayTradeRefundResult.error("ALIPAY_EXCEPTION", e.getErrMsg());
+        }
+    }
+
+    /** 支付宝返回的支付时间为 Date，格式化为 "yyyy-MM-dd HH:mm:ss" 字符串 */
+    private static String formatPayDate(Date date) {
+        return date == null ? null : new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(date);
     }
 
     // ======================== 支付宝客户端创建 ========================
@@ -296,18 +440,32 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
 
     // ======================== 其他私有方法 ========================
 
+    /** 按 id 查询支付宝配置（测试/指定配置下单用），不存在返回 null */
+    private AlipayConfig getConfigById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        return alipayConfigMapper.selectById(id);
+    }
+
     /**
      * 按权重随机选取当前启用的支付宝配置。
      * 权重越大被选中概率越高；权重 ≤ 0 的配置不会被选中。
      * 示例: A(weight=70) + B(weight=30) → A 有 70% 概率被选, B 有 30%。
      */
     private AlipayConfig getEnabledConfig() {
+        return getEnabledConfig(null);
+    }
+
+    /** 按支付方式筛选启用配置；tradeType 为空表示不限制（查询/关闭/退款用） */
+    private AlipayConfig getEnabledConfig(String tradeType) {
         List<AlipayConfig> configs = alipayConfigMapper.selectList(
                 new LambdaQueryWrapper<AlipayConfig>()
                         .eq(AlipayConfig::getStatus, 1));
-        // 过滤掉权重为 0 的
+        // 过滤掉权重为 0 的，并按支付方式筛选
         configs = configs.stream()
                 .filter(c -> c.getWeight() != null && c.getWeight() > 0)
+                .filter(c -> matchesTradeType(c, tradeType))
                 .toList();
 
         if (configs.isEmpty()) {
@@ -336,5 +494,17 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
         }
         // fallback
         return configs.get(0);
+    }
+
+    /** 判断配置的支付方式是否匹配；旧数据无 tradeType 时视为 WAP */
+    private boolean matchesTradeType(AlipayConfig c, String tradeType) {
+        if (!StringUtils.hasText(tradeType)) {
+            return true;
+        }
+        String t = c.getTradeType();
+        if (!StringUtils.hasText(t)) {
+            t = AlipayTradeTypeEnum.WAP.getCode();
+        }
+        return tradeType.equalsIgnoreCase(t);
     }
 }

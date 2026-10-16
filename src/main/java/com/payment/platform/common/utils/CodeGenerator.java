@@ -20,6 +20,11 @@ public class CodeGenerator {
         return "ORD" + DateUtil.format(new Date(), "yyyyMMdd") + RandomUtil.randomNumbers(5);
     }
 
+    /** 生成智能体收款单号: MC + yyyyMMddHHmmss + 6位随机数 */
+    public static String generateCollectionOrderNo() {
+        return "MC" + DateUtil.format(new Date(), "yyyyMMddHHmmss") + RandomUtil.randomNumbers(6);
+    }
+
     /** 生成提现编号: WD + yyyyMMdd + 4位随机数 */
     public static String generateWithdrawalNo() {
         return "WD" + DateUtil.format(new Date(), "yyyyMMdd") + RandomUtil.randomNumbers(4);

@@ -5,7 +5,7 @@ export function getRevenueStats() {
   return request.get('/statistics/revenue')
 }
 
-/** [管理端] 订单排行 TOP10 */
+/** [管理端] 订单排行（全部商户） */
 export function getOrderRank() {
   return request.get('/statistics/admin/order-rank')
 }

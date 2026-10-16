@@ -2,6 +2,7 @@ package com.payment.platform.config;
 
 import com.payment.platform.security.ApiSignFilter;
 import com.payment.platform.security.JwtAuthenticationFilter;
+import com.payment.platform.security.McpApiKeyAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +28,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiSignFilter apiSignFilter;
+    private final McpApiKeyAuthFilter mcpApiKeyAuthFilter;
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
@@ -61,6 +63,9 @@ public class SecurityConfig {
                     "/api/wechat/oauth",
                     "/api/wechat/oauth/authorize",
                     "/api/open/**",
+                    "/api/mcp/pay/**",
+                    "/mcp",
+                    "/mcp/**",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",
@@ -79,6 +84,7 @@ public class SecurityConfig {
                 // 其他接口需登录
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(mcpApiKeyAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(apiSignFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

@@ -25,10 +25,10 @@ public class StatisticsController {
         return Result.ok(statisticsService.revenueStats(merchantId));
     }
 
-    @Operation(summary = "[管理端] 订单排行 TOP10")
+    @Operation(summary = "[管理端] 订单排行（全部商户）")
     @GetMapping("/admin/order-rank")
     public Result<List<Map<String, Object>>> orderRank() {
-        return Result.ok(statisticsService.orderRankTop10());
+        return Result.ok(statisticsService.orderRankAll());
     }
 
     @Operation(summary = "[管理端] 提现排行 TOP10")

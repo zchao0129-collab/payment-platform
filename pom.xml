@@ -27,6 +27,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <zxing.version>3.5.3</zxing.version>
         <redisson.version>3.27.2</redisson.version>
+        <mcp.version>2.0.0</mcp.version>
     </properties>
 
     <dependencies>
@@ -153,6 +154,23 @@
             <groupId>com.alipay.sdk</groupId>
             <artifactId>alipay-sdk-java</artifactId>
             <version>4.40.831.ALL</version>
+        </dependency>
+
+        <!-- MCP Java SDK（智能体收款单 MCP Server） -->
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp</artifactId>
+            <version>${mcp.version}</version>
+        </dependency>
+
+        <!-- 修复 Jackson 3（MCP SDK 依赖）与 Jackson 2（Spring Boot）的注解版本冲突：
+             MCP SDK 2.0.0 依赖 tools.jackson 3.0.3，其需要 jackson-annotations 2.20
+             （含 JsonFormat.Shape.POJO）；Spring Boot 3.4.5 默认管理为 2.18.3（无 POJO），
+             否则启动时 mcpServletRegistration 抛 NoSuchFieldError -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <version>2.20</version>
         </dependency>
 
         <!-- SMS4J (短信) — 需要手动添加后启用

@@ -1,18 +1,33 @@
 # ============================================================
-# 外置配置文件模板
-# 用法：复制本文件为 application.yml，放到 jar 同目录的 config/ 下，
-#       或启动时通过 --spring.config.additional-location=file:./config/application.yml 指定。
-# 敏感信息可用 ${VAR} 引用环境变量，也可直接填明文（生产建议用环境变量）。
+# 外置配置文件模板（生产环境）
+#
+# 用法：
+#   1) 复制本文件为 application.yml，放到 jar 同目录的 config/ 下；
+#   2) 把下面 <...> 占位符替换为真实值（直接填明文，不使用环境变量）；
+#   3) 启动脚本会自动以 --spring.config.additional-location=file:config/application.yml
+#      加载，覆盖 jar 内默认配置（jar 内 application.yml 仅保留 localhost 等安全兜底值）；
+#   4) 本文件含真实密码，切勿提交 git，服务器上执行 chmod 600 保护权限。
 # ============================================================
 server:
-  port: ${SERVER_PORT:8080}
+  port: 8080
 
 spring:
+  application:
+    name: payment-platform
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
-    username: ${DB_USERNAME:payment_platform}
-    password: ${DB_PASSWORD}                    # 建议环境变量注入，勿提交明文
+    url: jdbc:mysql://<数据库地址>:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: <数据库用户名>
+    password: <数据库密码>
     hikari:
       minimum-idle: 5
       maximum-pool-size: 30
@@ -22,38 +37,71 @@ spring:
 
   data:
     redis:
-      host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD}               # 建议环境变量注入
-      database: ${REDIS_DATABASE:0}
+      host: <Redis地址>
+      port: 6379
+      password: <Redis密码>
+      database: 0
       timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 32
+          max-idle: 16
+          min-idle: 8
 
-# JWT 密钥（生产必须换成 ≥256-bit 随机串）
+mybatis-plus:
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+    # 生产环境关闭 SQL 日志
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+# JWT 密钥（≥256-bit，随机生成，例如：openssl rand -base64 48）
 jwt:
-  secret: ${JWT_SECRET}
+  secret: <至少32字节的随机密钥>
   access-token-expire: 86400
   refresh-token-expire: 604800
 
 # 收银台前端地址（码牌二维码指向此域名）
 app:
-  cashier-base-url: https://your-domain.com
-  # 开放API对外域名
-  open-api-base-url: https://your-domain.com
+  cashier-base-url: https://<你的域名>
+  # 开放API对外域名（支付链接 payUrl / 支付完成跳转链接 的拼接基地址）
+  open-api-base-url: https://<你的域名>
 
 file:
   upload-path: /data/payment-platform/upload
 
+# API 文档（生产环境建议关闭）
+knife4j:
+  enable: false
+  setting:
+    language: zh_cn
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
 # 支付宝/微信异步通知可达公网地址
 alipay:
   gateway: https://openapi.alipay.com/gateway.do
-  notify-base-url: https://your-domain.com
+  notify-base-url: https://<你的域名>
   sign-type: RSA2
 
 wechat:
   pay-gateway: https://api.mch.weixin.qq.com
-  notify-base-url: https://your-domain.com
+  notify-base-url: https://<你的域名>
 
-# 生产环境关闭 SQL 日志
-mybatis-plus:
-  configuration:
-    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+# 短信 (placeholder)
+sms:
+  provider: aliyun
+  aliyun:
+    access-key-id: <短信AccessKeyId>
+    access-key-secret: <短信AccessKeySecret>
+    sign-name: 支付商户平台

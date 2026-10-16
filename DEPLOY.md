@@ -87,14 +87,22 @@ maxmemory-policy allkeys-lru
 
 ## 四、配置准备
 
-### 4.1 生产环境配置文件
+### 4.1 生产环境配置文件（外置）
 
-创建 `src/main/resources/application-prod.yml`：
+生产配置不打包进 jar，而是部署时放到 jar 同目录的 `config/application.yml`，
+模板见 `deploy/config/application.yml.example`。复制并填入真实值：
+
+```bash
+mkdir -p /data/payment-platform/config
+cp deploy/config/application.yml.example /data/payment-platform/config/application.yml
+```
+
+以下为该外置配置的完整示例（敏感项直接填明文，见 4.2）：
 
 ```yaml
 # ============================================================
-# Profile: prod — 生产环境
-# 激活方式: --spring.profiles.active=prod
+# 外置配置示例（deploy/config/application.yml.example）
+# 加载方式: --spring.config.additional-location=file:config/application.yml
 # ============================================================
 server:
   port: 8080
@@ -103,7 +111,7 @@ spring:
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/payment_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: payment_platform
-    password: ${DB_PASSWORD}                    # ← 环境变量注入
+    password: <数据库密码>                    # 直接填明文
     hikari:
       minimum-idle: 10
       maximum-pool-size: 30
@@ -112,9 +120,9 @@ spring:
 
   data:
     redis:
-      host: ${REDIS_HOST:127.0.0.1}
+      host: <Redis地址>
       port: 6379
-      password: ${REDIS_PASSWORD}
+      password: <Redis密码>
       database: 0
       timeout: 3000ms
       lettuce:
@@ -145,14 +153,17 @@ logging:
     name: /data/payment-platform/logs/app.log
 ```
 
-### 4.2 环境变量（敏感信息通过环境变量注入）
+### 4.2 敏感信息处理（直接填明文，注意权限）
+
+外置配置文件直接写明文密码（不使用环境变量），部署时把模板里的 `<...>` 占位符替换为真实值即可。
+因文件含真实密码，务必保护权限：
 
 ```bash
-# /etc/profile.d/payment-platform.sh
-export DB_PASSWORD="your_strong_db_password"
-export REDIS_PASSWORD="your_strong_redis_password"
-export JWT_SECRET="your-256-bit-secret-key-change-in-production"
+# 仅属主可读写
+chmod 600 /data/payment-platform/config/application.yml
 ```
+
+真实配置（含密码的 application.yml）不要提交 git；仓库里只保留 `application.yml.example` 模板。
 
 ---
 
@@ -167,7 +178,7 @@ cd payment-platform
 export JAVA_HOME=/path/to/jdk-24
 
 # 编译打包
-./mvnw clean package -DskipTests -P prod
+./mvnw clean package -DskipTests
 
 # 产物位置
 ls -lh target/payment-platform-1.0.0.jar
@@ -211,7 +222,7 @@ ls -lh dist/
 ├── start.sh                 # 启动脚本
 ├── stop.sh                  # 停止脚本
 └── config/
-    └── application-prod.yml # 外部配置文件（可选）
+    └── application.yml      # 外部配置文件（复制自 deploy/config/application.yml.example）
 ```
 
 ### 6.2 上传产物
@@ -236,15 +247,19 @@ LOG=$APP_HOME/logs/app.log
 JAVA_OPTS="-Xms512m -Xmx1024m"
 JAVA_OPTS="$JAVA_OPTS -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
 JAVA_OPTS="$JAVA_OPTS -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=$APP_HOME/logs"
-JAVA_OPTS="$JAVA_OPTS -Dspring.profiles.active=prod"
 JAVA_OPTS="$JAVA_OPTS -Dfile.encoding=UTF-8"
 JAVA_OPTS="$JAVA_OPTS -Duser.timezone=Asia/Shanghai"
 
 # 创建目录
 mkdir -p $APP_HOME/logs $APP_HOME/upload
 
+# 外置配置（生产）：覆盖 jar 内默认值
+CONFIG=$APP_HOME/config/application.yml
+CONFIG_ARG=""
+[ -f "$CONFIG" ] && CONFIG_ARG="--spring.config.additional-location=file:$CONFIG"
+
 # 启动
-nohup java $JAVA_OPTS -jar $JAR > $LOG 2>&1 &
+nohup java $JAVA_OPTS -jar $JAR $CONFIG_ARG > $LOG 2>&1 &
 
 echo "PID: $!"
 echo "Starting... wait 30s then check http://localhost:8080/actuator/health"
@@ -365,9 +380,9 @@ WorkingDirectory=/data/payment-platform
 ExecStart=/usr/bin/java \
     -Xms512m -Xmx1024m \
     -XX:+UseG1GC \
-    -Dspring.profiles.active=prod \
     -Dfile.encoding=UTF-8 \
     -Duser.timezone=Asia/Shanghai \
+    --spring.config.additional-location=file:/data/payment-platform/config/application.yml \
     -jar /data/payment-platform/app.jar
 ExecStop=/bin/kill -15 $MAINPID
 Restart=on-failure
@@ -409,7 +424,7 @@ journalctl -u payment-platform -f
 | 项 | 操作 |
 |----|------|
 | JWT Secret | 改为随机生成的 ≥256-bit 字符串 |
-| DB 密码 | 通过环境变量注入，不写入配置文件 |
+| DB 密码 | 外置配置直接填明文，注意 chmod 600 |
 | Redis 密码 | 同上 |
 | 防火墙 | 仅开放 80/443 端口，8080/3306/6379 仅本机访问 |
 | 文件上传 | 限制 5MB，路径不要在 Web 根目录 |
@@ -428,14 +443,14 @@ yum install -y java-24-openjdk nginx redis mysql-server
 # === 2. 数据库 ===
 mysql -u root -p < schema.sql
 
-# === 3. 环境变量 ===
-echo 'export DB_PASSWORD="xxx"' >> /etc/profile.d/payment.sh
-echo 'export REDIS_PASSWORD="xxx"' >> /etc/profile.d/payment.sh
-source /etc/profile.d/payment.sh
+# === 3. 外置配置（直接填明文，不使用环境变量） ===
+# 真实密码填在第 4 步复制出的 config/application.yml 中
 
 # === 4. 部署文件 ===
-mkdir -p /data/payment-platform/{upload,logs}
+mkdir -p /data/payment-platform/{upload,logs,config}
 scp app.jar user@server:/data/payment-platform/
+scp deploy/config/application.yml.example user@server:/data/payment-platform/config/application.yml
+# 编辑服务器上的 config/application.yml，填入真实 DB/Redis/JWT/域名等
 scp -r frontend/dist/* user@server:/data/payment-platform/dist/
 
 # === 5. Nginx ===
