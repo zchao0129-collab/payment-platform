@@ -15,12 +15,13 @@ public interface AlipayPaymentService {
     /**
      * 构建手机网站支付（WAP）请求，返回支付宝收银台自动提交表单
      *
-     * @param orderNo   商户订单号
-     * @param amount    支付金额
-     * @param returnUrl 支付完成后回跳页面（前端）
+     * @param orderNo     商户订单号
+     * @param amount      支付金额
+     * @param productName 商品名称（拼接在配置 subject 之后）
+     * @param returnUrl   支付完成后回跳页面（前端）
      * @return { "alipayForm": "<form>...</form>", "orderNo": "..." }
      */
-    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl);
+    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String productName, String returnUrl);
 
     /**
      * 用指定配置构建手机网站支付（WAP）请求（测试/指定配置下单用）
@@ -28,16 +29,17 @@ public interface AlipayPaymentService {
      * @param configId 支付宝配置 ID，为 null 时按启用配置权重选取
      * @return { "alipayForm": "<form>...</form>", "orderNo": "..." }
      */
-    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl, Long configId);
+    Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String productName, String returnUrl, Long configId);
 
     /**
      * 构建当面付（F2F）预下单请求，返回二维码内容
      *
-     * @param orderNo 商户订单号
-     * @param amount  支付金额
+     * @param orderNo     商户订单号
+     * @param amount      支付金额
+     * @param productName 商品名称（拼接在配置 subject 之后）
      * @return { "qrCode": "https://qr.alipay.com/...", "orderNo": "..." }
      */
-    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount);
+    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String productName);
 
     /**
      * 用指定配置构建当面付（F2F）预下单请求（测试/指定配置下单用）
@@ -45,7 +47,7 @@ public interface AlipayPaymentService {
      * @param configId 支付宝配置 ID，为 null 时按启用配置权重选取
      * @return { "qrCode": "https://qr.alipay.com/...", "orderNo": "..." }
      */
-    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, Long configId);
+    Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String productName, Long configId);
 
     /**
      * 解析当前应使用的支付宝交易类型：按权重取一个启用配置并返回其 tradeType（旧数据无值视为 WAP）。

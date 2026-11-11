@@ -1,12 +1,11 @@
 package com.payment.platform.security;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.payment.platform.cache.MerchantCache;
 import com.payment.platform.common.BusinessException;
 import com.payment.platform.common.utils.SignUtil;
 import com.payment.platform.entity.Merchant;
-import com.payment.platform.mapper.MerchantMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -31,6 +30,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -50,8 +50,13 @@ public class ApiSignFilter extends OncePerRequestFilter {
 
     private static final long TIMESTAMP_WINDOW_MS = 5 * 60 * 1000L;
     private static final String NONCE_KEY_PREFIX = "open:nonce:";
+    private static final long LOCAL_NONCE_TTL_MS = 5 * 60 * 1000L;
+    private static final int LOCAL_NONCE_MAX_SIZE = 100_000;
 
-    private final MerchantMapper merchantMapper;
+    /** Redis 不可用时的本地 nonce 去重降级缓存（key -> 过期时间戳） */
+    private final Map<String, Long> localNonceCache = new ConcurrentHashMap<>();
+
+    private final MerchantCache merchantCache;
     private final RedissonClient redissonClient;
     private final ObjectMapper objectMapper;
 
@@ -82,10 +87,7 @@ public class ApiSignFilter extends OncePerRequestFilter {
                 throw new BusinessException(401, "缺少验签参数(appId/timestamp/nonce/sign)");
             }
 
-            Merchant merchant = merchantMapper.selectOne(
-                    new LambdaQueryWrapper<Merchant>()
-                            .eq(Merchant::getMerchantNo, appId)
-                            .last("LIMIT 1"));
+            Merchant merchant = merchantCache.getByNo(appId);
             if (merchant == null || merchant.getStatus() == null || merchant.getStatus() != 1) {
                 throw new BusinessException(401, "商户不存在或已停用");
             }
@@ -106,9 +108,16 @@ public class ApiSignFilter extends OncePerRequestFilter {
                 throw new BusinessException(401, "请求已过期");
             }
 
-            // nonce 防重放
-            RBucket<String> bucket = redissonClient.getBucket(NONCE_KEY_PREFIX + appId + ":" + nonce);
-            if (!bucket.trySet("1", 300, TimeUnit.SECONDS)) {
+            // nonce 防重放：优先 Redis；Redis 异常时降级本地内存去重，保证下单可用性
+            boolean replayed;
+            try {
+                RBucket<String> bucket = redissonClient.getBucket(NONCE_KEY_PREFIX + appId + ":" + nonce);
+                replayed = !bucket.trySet("1", 300, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                log.warn("Redis nonce 去重异常，降级本地缓存: {}", e.getMessage());
+                replayed = markLocalNonceUsed(appId, nonce);
+            }
+            if (replayed) {
                 throw new BusinessException(401, "重复请求");
             }
 
@@ -129,6 +138,30 @@ public class ApiSignFilter extends OncePerRequestFilter {
             log.error("开放接口验签异常: path={}", request.getServletPath(), e);
             writeError(response, 401, "验签失败");
         }
+    }
+
+    /** 本地 nonce 去重（Redis 降级时使用）；返回 true 表示重复请求 */
+    private boolean markLocalNonceUsed(String appId, String nonce) {
+        long now = System.currentTimeMillis();
+        String key = appId + ":" + nonce;
+        Long prev = localNonceCache.putIfAbsent(key, now + LOCAL_NONCE_TTL_MS);
+        if (prev == null) {
+            evictLocalNonceIfNeeded();
+            return false;
+        }
+        if (prev < now) {
+            localNonceCache.replace(key, prev, now + LOCAL_NONCE_TTL_MS);
+            return false;
+        }
+        return true;
+    }
+
+    private void evictLocalNonceIfNeeded() {
+        if (localNonceCache.size() <= LOCAL_NONCE_MAX_SIZE) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        localNonceCache.entrySet().removeIf(e -> e.getValue() < now);
     }
 
     private void checkIpWhitelist(Merchant merchant, HttpServletRequest request) {

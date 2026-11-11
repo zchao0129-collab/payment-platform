@@ -1,6 +1,5 @@
 package com.payment.platform.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.payment.platform.entity.Merchant;
 import com.payment.platform.entity.OrderAmountConfig;
 import com.payment.platform.mapper.OrderAmountConfigMapper;
@@ -65,9 +64,8 @@ public class OrderAmountConfigServiceImpl implements OrderAmountConfigService {
     }
 
     @Override
-    public boolean shouldFloat(Merchant merchant, String returnUrl, String notifyUrl) {
-        OrderAmountConfig config = get();
-        if (config.getEnabled() == null || config.getEnabled() != 1) {
+    public boolean shouldFloat(OrderAmountConfig config, Merchant merchant, String returnUrl, String notifyUrl) {
+        if (config == null || config.getEnabled() == null || config.getEnabled() != 1) {
             return false;
         }
         if (JUDGE_MODE_URL.equalsIgnoreCase(config.getJudgeMode())) {
@@ -99,15 +97,10 @@ public class OrderAmountConfigServiceImpl implements OrderAmountConfigService {
     }
 
     @Override
-    public BigDecimal applyFloat(BigDecimal amount) {
-        if (amount == null) {
-            return amount;
-        }
-        OrderAmountConfig config = orderAmountConfigMapper.selectOne(
-                new LambdaQueryWrapper<OrderAmountConfig>()
-                        .eq(OrderAmountConfig::getEnabled, 1)
-                        .last("LIMIT 1"));
-        if (config == null || config.getMinFloat() == null || config.getMaxFloat() == null) {
+    public BigDecimal applyFloat(OrderAmountConfig config, BigDecimal amount) {
+        if (amount == null || config == null
+                || config.getEnabled() == null || config.getEnabled() != 1
+                || config.getMinFloat() == null || config.getMaxFloat() == null) {
             return amount;
         }
         // 转成「分」做随机，避免浮点精度问题

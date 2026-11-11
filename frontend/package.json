@@ -16,8 +16,6 @@
     "pinia": "^2.1.0",
     "element-plus": "^2.7.0",
     "@element-plus/icons-vue": "^2.3.0",
-    "vant": "^4.8.0",
-    "@vant/use": "^1.6.0",
     "axios": "^1.6.0"
   },
   "devDependencies": {

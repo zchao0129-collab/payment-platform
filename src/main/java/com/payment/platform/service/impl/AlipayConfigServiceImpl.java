@@ -154,7 +154,7 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
         result.put("tradeType", tradeType);
         if (AlipayTradeTypeEnum.isF2F(tradeType)) {
             // 当面付：返回二维码内容作为支付链接，可直接复制
-            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, id);
+            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, order.getProductName(), id);
             result.put("payUrl", f2f.getOrDefault("qrCode", ""));
         } else {
             // 手机网站支付：返回收银台支付页链接，打开后跳转支付宝收银台

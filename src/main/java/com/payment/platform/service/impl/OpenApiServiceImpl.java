@@ -1,15 +1,15 @@
 package com.payment.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.payment.platform.cache.MerchantCache;
 import com.payment.platform.common.BusinessException;
 import com.payment.platform.dto.req.OpenOrderCreateReq;
 import com.payment.platform.dto.req.OpenOrderQueryReq;
 import com.payment.platform.entity.Merchant;
 import com.payment.platform.entity.Order;
+import com.payment.platform.entity.OrderAmountConfig;
 import com.payment.platform.enums.AlipayTradeTypeEnum;
-import com.payment.platform.enums.OrderSourceEnum;
 import com.payment.platform.enums.OrderStatusEnum;
-import com.payment.platform.mapper.MerchantMapper;
 import com.payment.platform.mapper.OrderMapper;
 import com.payment.platform.service.AlipayPaymentService;
 import com.payment.platform.service.OpenApiService;
@@ -20,7 +20,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -39,7 +38,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OpenApiServiceImpl implements OpenApiService {
 
-    private final MerchantMapper merchantMapper;
+    private final MerchantCache merchantCache;
     private final OrderMapper orderMapper;
     private final OrderService orderService;
     private final AlipayPaymentService alipayPaymentService;
@@ -53,40 +52,25 @@ public class OpenApiServiceImpl implements OpenApiService {
     private String cashierBaseUrl;
 
     @Override
-    @Transactional
     public Map<String, Object> createOrder(OpenOrderCreateReq req) {
-        Merchant merchant = merchantMapper.selectOne(
-                new LambdaQueryWrapper<Merchant>()
-                        .eq(Merchant::getMerchantNo, req.getAppId())
-                        .last("LIMIT 1"));
+        Merchant merchant = merchantCache.getByNo(req.getAppId());
         if (merchant == null || merchant.getStatus() == null || merchant.getStatus() != 1) {
             throw new BusinessException("商户不可用");
         }
 
         String productName = StringUtils.hasText(req.getProductName()) ? req.getProductName() : "扫码支付";
-        // 开放API下单金额浮动：先按「判定主从」判断是否需要浮动，需要时再做上下浮动（默认 0.01~0.09 元）
+        // 开放API下单金额浮动：加载配置一次，按「判定主从」判断是否需要浮动，需要时再做上下浮动
         BigDecimal amount = new BigDecimal(req.getAmount());
-        if (orderAmountConfigService.shouldFloat(merchant, req.getReturnUrl(), req.getNotifyUrl())) {
-            amount = orderAmountConfigService.applyFloat(amount);
+        OrderAmountConfig amountConfig = orderAmountConfigService.get();
+        if (orderAmountConfigService.shouldFloat(amountConfig, merchant, req.getReturnUrl(), req.getNotifyUrl())) {
+            amount = orderAmountConfigService.applyFloat(amountConfig, amount);
         }
         String payChannel = StringUtils.hasText(req.getPayChannel()) ? req.getPayChannel().toUpperCase() : "ALIPAY";
         String tradeType = StringUtils.hasText(req.getTradeType()) ? req.getTradeType().toUpperCase() : "WAP";
 
-        Order order = orderService.createOrder(merchant.getId(), productName, amount, null, req.getRemark());
-        order.setPayChannel(payChannel);
-        order.setTradeType(tradeType);
-        // 开放API下单的订单不参与佣金计算
-        order.setOrderSource(OrderSourceEnum.OPEN_API.getCode());
-        if (StringUtils.hasText(req.getNotifyUrl())) {
-            order.setNotifyUrl(req.getNotifyUrl());
-        }
-        if (StringUtils.hasText(req.getReturnUrl())) {
-            order.setReturnUrl(req.getReturnUrl());
-        }
-        if (StringUtils.hasText(req.getMerchantOrderNo())) {
-            order.setMerchantOrderNo(req.getMerchantOrderNo());
-        }
-        orderMapper.updateById(order);
+        // 订单落库（独立事务，立即提交）；F2F 外呼放在事务之外，避免长时间占用数据库连接
+        Order order = orderService.createOpenOrder(merchant, productName, amount, req.getRemark(),
+                payChannel, tradeType, req.getNotifyUrl(), req.getReturnUrl(), req.getMerchantOrderNo());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orderNo", order.getOrderNo());
@@ -95,7 +79,7 @@ public class OpenApiServiceImpl implements OpenApiService {
         result.put("tradeType", tradeType);
         if (AlipayTradeTypeEnum.isF2F(tradeType)) {
             // 当面付：直接返回二维码内容，商户展示给顾客用支付宝 App 扫
-            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount);
+            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, order.getProductName());
             result.put("payUrl", f2f.getOrDefault("qrCode", ""));
         } else {
             result.put("payUrl", openApiBaseUrl + "/api/open/pay/" + order.getOrderNo());
@@ -145,17 +129,19 @@ public class OpenApiServiceImpl implements OpenApiService {
         }
         String returnUrl = openApiBaseUrl + "/api/open/redirect/" + orderNo;
         Map<String, String> result = new HashMap<>();
+        result.put("orderNo", order.getOrderNo());
+        result.put("amount", order.getOrderAmount() == null ? "" : order.getOrderAmount().toPlainString());
+        result.put("productName", order.getProductName() == null ? "" : order.getProductName());
+        result.put("payChannel", order.getPayChannel());
+        result.put("tradeType", order.getTradeType());
         if ("WECHAT".equalsIgnoreCase(order.getPayChannel())) {
             Map<String, String> h5 = wechatPaymentService.buildH5Pay(
                     orderNo, order.getOrderAmount(), order.getProductName(), clientIp, returnUrl);
             result.put("mwebUrl", h5.get("mwebUrl"));
-        } else if (AlipayTradeTypeEnum.isF2F(order.getTradeType())) {
-            Map<String, String> f2f = alipayPaymentService.buildF2FPay(
-                    orderNo, order.getOrderAmount());
-            result.put("payUrl", f2f.getOrDefault("qrCode", ""));
         } else {
+            // 支付宝：手机网站支付（WAP）。电脑端打开时由控制器渲染「扫码跳转支付」二维码收银台
             Map<String, String> alipay = alipayPaymentService.buildWapPay(
-                    orderNo, order.getOrderAmount(), returnUrl);
+                    orderNo, order.getOrderAmount(), order.getProductName(), returnUrl);
             result.put("alipayForm", alipay.getOrDefault("alipayForm", ""));
         }
         return result;

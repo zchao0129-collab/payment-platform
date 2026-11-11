@@ -79,12 +79,12 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
     // ======================== 对外接口 ========================
 
     @Override
-    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl) {
-        return buildWapPay(orderNo, amount, returnUrl, null);
+    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String productName, String returnUrl) {
+        return buildWapPay(orderNo, amount, productName, returnUrl, null);
     }
 
     @Override
-    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String returnUrl, Long configId) {
+    public Map<String, String> buildWapPay(String orderNo, BigDecimal amount, String productName, String returnUrl, Long configId) {
         // 1. 获取支付宝配置：指定 configId 时精确使用，否则按启用配置权重选取
         AlipayConfig cfg = configId != null
                 ? getConfigById(configId)
@@ -97,12 +97,16 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
         // 2. 根据配置类型创建对应的支付宝客户端
         AlipayClient alipayClient = createAlipayClient(cfg);
 
-        // 3. 构建 WAP 支付请求
+        // 3. 构建 WAP 支付请求：商品名称拼接在配置 subject 之后
         String subject = cfg.getSubject();
+        subject = StringUtils.hasText(subject) ? subject : "用户充值";
+        if (StringUtils.hasText(productName)) {
+            subject = subject + productName;
+        }
         AlipayTradeWapPayModel model = new AlipayTradeWapPayModel();
         model.setOutTradeNo(orderNo);
         model.setTotalAmount(amount.toString());
-        model.setSubject(StringUtils.hasText(subject) ? subject : "用户充值");
+        model.setSubject(subject);
         model.setProductCode("QUICK_WAP_WAY");
         if (StringUtils.hasText(returnUrl)) {
             model.setQuitUrl(returnUrl);
@@ -132,12 +136,12 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
     }
 
     @Override
-    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount) {
-        return buildF2FPay(orderNo, amount, null);
+    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String productName) {
+        return buildF2FPay(orderNo, amount, productName, null);
     }
 
     @Override
-    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, Long configId) {
+    public Map<String, String> buildF2FPay(String orderNo, BigDecimal amount, String productName, Long configId) {
         // 1. 获取支付宝配置：指定 configId 时精确使用，否则按启用配置权重选取
         AlipayConfig cfg = configId != null
                 ? getConfigById(configId)
@@ -150,12 +154,16 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
         // 2. 根据配置类型创建对应的支付宝客户端
         AlipayClient alipayClient = createAlipayClient(cfg);
 
-        // 3. 构建当面付预下单请求
+        // 3. 构建当面付预下单请求：商品名称拼接在配置 subject 之后
         String subject = cfg.getSubject();
+        subject = StringUtils.hasText(subject) ? subject : "用户充值";
+        if (StringUtils.hasText(productName)) {
+            subject = subject + productName;
+        }
         AlipayTradePrecreateModel model = new AlipayTradePrecreateModel();
         model.setOutTradeNo(orderNo);
         model.setTotalAmount(amount.toString());
-        model.setSubject(StringUtils.hasText(subject) ? subject : "用户充值");
+        model.setSubject(subject);
 
         AlipayTradePrecreateRequest request = new AlipayTradePrecreateRequest();
         request.setBizModel(model);

@@ -41,7 +41,7 @@ public class McpPayController {
             throw new BusinessException(404, "收款单不存在");
         }
         Map<String, String> wap = alipayPaymentService.buildWapPay(
-                order.getOutTradeNo(), AmountUtils.fenToYuan(order.getAmountInCents()), null);
+                order.getOutTradeNo(), AmountUtils.fenToYuan(order.getAmountInCents()), order.getSubject(), null);
         String form = wap.getOrDefault("alipayForm", "");
         if (!StringUtils.hasText(form)) {
             throw new BusinessException("生成支付表单失败，请稍后重试");

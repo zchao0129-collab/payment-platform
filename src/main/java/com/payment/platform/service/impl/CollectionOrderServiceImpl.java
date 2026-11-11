@@ -95,7 +95,7 @@ public class CollectionOrderServiceImpl implements CollectionOrderService {
                 // WAP 场景返回平台渲染端点，用户访问时再生成支付宝跳转表单
                 payUrl = baseUrl + "/api/mcp/pay/" + orderId;
             } else {
-                Map<String, String> f2f = alipayPaymentService.buildF2FPay(outTradeNo, yuan);
+                Map<String, String> f2f = alipayPaymentService.buildF2FPay(outTradeNo, yuan, req.subject());
                 qrCode = f2f.getOrDefault("qrCode", "");
                 if (!StringUtils.hasText(qrCode)) {
                     throw new BusinessException("创建当面付收款单失败：未返回二维码");

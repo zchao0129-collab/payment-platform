@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.payment.platform.common.BusinessException;
 import com.payment.platform.common.utils.CodeGenerator;
+import com.payment.platform.cache.MerchantCache;
 import com.payment.platform.entity.Commission;
 import com.payment.platform.entity.Merchant;
 import com.payment.platform.entity.Order;
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MerchantServiceImpl implements MerchantService {
 
+    private final MerchantCache merchantCache;
     private final MerchantMapper merchantMapper;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -66,6 +68,7 @@ public class MerchantServiceImpl implements MerchantService {
         db.setRealName(merchant.getRealName());
         db.setIdCardNo(merchant.getIdCardNo());
         merchantMapper.updateById(db);
+        merchantCache.evict(db.getMerchantNo());
         log.info("商户信息更新: id={}", merchant.getId());
     }
 
@@ -77,6 +80,7 @@ public class MerchantServiceImpl implements MerchantService {
         }
         merchant.setPassword(passwordEncoder.encode(newPassword));
         merchantMapper.updateById(merchant);
+        merchantCache.evict(merchant.getMerchantNo());
         // 同步更新关联用户密码
         userMapper.update(null,
                 new LambdaUpdateWrapper<User>()
@@ -153,6 +157,7 @@ public class MerchantServiceImpl implements MerchantService {
         db.setApiEnabled(merchant.getApiEnabled());
         db.setIpWhitelist(merchant.getIpWhitelist());
         merchantMapper.updateById(db);
+        merchantCache.evict(db.getMerchantNo());
         log.info("管理端商户信息更新: id={}", merchant.getId());
     }
 
@@ -161,6 +166,7 @@ public class MerchantServiceImpl implements MerchantService {
         Merchant merchant = getById(merchantId);
         merchant.setStatus(status);
         merchantMapper.updateById(merchant);
+        merchantCache.evict(merchant.getMerchantNo());
         // 同步禁用商户用户
         userMapper.update(null,
                 new LambdaUpdateWrapper<User>()
@@ -185,6 +191,7 @@ public class MerchantServiceImpl implements MerchantService {
             db.setFloatEnabled(floatEnabled);
         }
         merchantMapper.updateById(db);
+        merchantCache.evict(db.getMerchantNo());
         log.info("商户开放API配置更新: id={}, apiEnabled={}, floatEnabled={}", merchantId, apiEnabled, floatEnabled);
     }
 
@@ -195,6 +202,7 @@ public class MerchantServiceImpl implements MerchantService {
         db.setApiSecret(secret);
         db.setApiSecretUpdatedAt(LocalDateTime.now());
         merchantMapper.updateById(db);
+        merchantCache.evict(db.getMerchantNo());
         log.info("商户API密钥重置: id={}", merchantId);
         return secret;
     }
@@ -233,6 +241,7 @@ public class MerchantServiceImpl implements MerchantService {
 
         // 删除商户
         merchantMapper.deleteById(merchantId);
+        merchantCache.evict(db.getMerchantNo());
         log.info("管理端删除商户: id={}, merchantNo={}", merchantId, db.getMerchantNo());
     }
 }

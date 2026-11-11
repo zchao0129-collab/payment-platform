@@ -1,9 +1,5 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
-import Vant from 'vant'
-import 'vant/lib/index.css'
 import App from './App.vue'
 import router from './router'
 import { useUserStore } from './stores/user'
@@ -49,10 +45,5 @@ app.use(pinia)
 useUserStore().loadFromStorage()
 // 3. Router
 app.use(router)
-
-// 4. UI libs
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
-app.use(ElementPlus, { locale: zhCn })
-app.use(Vant)
 
 app.mount('#app')

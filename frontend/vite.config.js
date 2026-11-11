@@ -23,6 +23,19 @@ export default defineConfig(({ mode }) => {
       },
       dedupe: ['dayjs'],
     },
+    build: {
+      chunkSizeWarningLimit: 600,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            // 只拆分始终加载的基础库；element-plus 交给路由级懒加载按需拆包，避免把全部组件拉进首屏
+            if (id.includes('vue-router') || id.includes('pinia') || id.includes('/vue/') || id.includes('@vue/')) return 'vue-vendor'
+            if (id.includes('axios')) return 'axios'
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       open: true,

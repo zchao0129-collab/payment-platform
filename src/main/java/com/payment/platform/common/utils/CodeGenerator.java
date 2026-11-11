@@ -15,9 +15,9 @@ public class CodeGenerator {
         return "M" + DateUtil.format(new Date(), "yyyyMMdd") + RandomUtil.randomNumbers(4);
     }
 
-    /** 生成订单号: ORD + yyyyMMdd + 5位随机数 */
+    /** 生成订单号: ORD + yyyyMMddHHmmssSSS + 6位随机数（毫秒级时间戳，高并发下不撞号） */
     public static String generateOrderNo() {
-        return "ORD" + DateUtil.format(new Date(), "yyyyMMdd") + RandomUtil.randomNumbers(5);
+        return "ORD" + DateUtil.format(new Date(), "yyyyMMddHHmmssSSS") + RandomUtil.randomNumbers(6);
     }
 
     /** 生成智能体收款单号: MC + yyyyMMddHHmmss + 6位随机数 */

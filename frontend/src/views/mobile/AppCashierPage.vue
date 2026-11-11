@@ -1,5 +1,36 @@
 <template>
   <div class="cashier-page">
+    <!-- 微信内打开引导：提示用户到浏览器中打开完成支付 -->
+    <div v-if="isWechat" class="wx-guide-mask">
+      <div class="wx-guide-hand">
+        <span class="finger">👆</span>
+        <span class="label">点击右上角</span>
+      </div>
+      <div class="wx-guide-body">
+        <div class="wx-guide-step">在弹出的菜单中点击</div>
+        <div class="wx-guide-step"><span class="wx-guide-hl">在默认浏览器中打开</span>并完成支付</div>
+        <div class="wx-guide-browsers">
+          <div class="wx-browser">
+            <img src="/img/browser-chrome.svg" width="40" height="40" alt="Chrome" />
+            <span class="wx-b-name">Chrome</span>
+          </div>
+          <div class="wx-browser">
+            <img src="/img/huawei_browser-512px.png" height="40" alt="默认浏览器" />
+            <span class="wx-b-name">默认浏览器</span>
+          </div>
+          <div class="wx-browser">
+            <img src="/img/browser-360.png" width="40" height="40" alt="360浏览器" />
+            <span class="wx-b-name">360浏览器</span>
+          </div>
+        </div>
+        <div class="wx-guide-copy">
+          <div class="wx-guide-copy-tip">或复制链接到浏览器中打开</div>
+          <div class="wx-guide-url">{{ currentUrl }}</div>
+          <a class="wx-guide-btn" @click="copyUrl">复制链接</a>
+        </div>
+      </div>
+    </div>
+
     <!-- State 1: Input Amount -->
     <template v-if="cashierState === 'input'">
       <div class="merchant-header">
@@ -165,7 +196,42 @@ const channelPayHint = computed(() => {
   return '请在支付宝中完成支付'
 })
 
+// ── 微信内打开引导：复制链接到浏览器 ──
+const currentUrl = window.location.href
+
+function copyUrl() {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(currentUrl).then(
+      () => alert('链接已复制，请在浏览器中粘贴打开'),
+      () => fallbackCopy(currentUrl)
+    )
+  } else {
+    fallbackCopy(currentUrl)
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try {
+    document.execCommand('copy')
+    alert('链接已复制，请在浏览器中粘贴打开')
+  } catch (e) {
+    alert('复制失败，请长按上方链接手动复制')
+  }
+  document.body.removeChild(ta)
+}
+
 onMounted(async () => {
+  // 微信内打开：直接显示「去浏览器打开」引导，不再走微信 OAuth / JSAPI 支付
+  if (isWechat) {
+    return
+  }
+
   const merchantNo = route.query.merchantNo
   if (!merchantNo) {
     cashierState.value = 'error'
@@ -456,4 +522,113 @@ function reset() {
 .error-msg { font-size: 14px; color: #999; margin-top: 8px; text-align: center; padding: 0 20px; }
 .back-link { display: inline-block; margin-top: 16px; color: #999; font-size: 13px; text-decoration: none; }
 .back-link:active { color: #00B464; }
+
+/* ── 微信内打开引导（X5 内核兼容：不用 gap，用 margin）── */
+.wx-guide-mask {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  width: 100%; height: 100%;
+  background-color: #ffffff;
+  z-index: 9999;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.wx-guide-hand {
+  position: absolute;
+  top: 6px; right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: wx-hand-bounce 1.2s ease-in-out infinite;
+}
+.wx-guide-hand .finger {
+  font-size: 52px;
+  line-height: 1;
+  transform: rotate(45deg);
+  display: inline-block;
+}
+.wx-guide-hand .label {
+  font-size: 15px;
+  font-weight: bold;
+  color: #e64340;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.wx-guide-body {
+  align-self: center;
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
+  padding: 60px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.wx-guide-step {
+  font-size: 17px;
+  color: #e64340;
+  line-height: 1.9;
+}
+.wx-guide-hl { font-weight: bold; }
+.wx-guide-browsers {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 28px 0 0 0;
+}
+.wx-browser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 16px;
+}
+.wx-browser img { display: block; }
+.wx-b-name {
+  font-size: 11px;
+  color: #666;
+  margin-top: 6px;
+}
+.wx-guide-copy {
+  width: 100%;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #eee;
+}
+.wx-guide-copy-tip {
+  font-size: 13px;
+  color: #999;
+  margin-bottom: 12px;
+}
+.wx-guide-url {
+  font-size: 12px;
+  color: #999;
+  word-break: break-all;
+  background-color: #f5f5f5;
+  border-radius: 4px;
+  padding: 10px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+.wx-guide-btn {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #5cb85c;
+  color: #fff;
+  border-radius: 4px;
+  padding: 12px 0;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+}
+@keyframes wx-hand-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
 </style>

@@ -21,6 +21,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -72,6 +73,39 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
+    public Order createOpenOrder(Merchant merchant, String productName, BigDecimal amount, String remark,
+                                 String payChannel, String tradeType, String notifyUrl, String returnUrl, String merchantOrderNo) {
+        if (amount.compareTo(BigDecimal.valueOf(0.01)) < 0) {
+            throw new BusinessException("金额不能小于0.01元");
+        }
+        Order order = new Order();
+        order.setOrderNo(CodeGenerator.generateOrderNo());
+        order.setMerchantId(merchant.getId());
+        order.setMerchantNo(merchant.getMerchantNo());
+        order.setProductName(productName != null ? productName : "");
+        order.setOrderAmount(amount);
+        order.setOrderStatus(OrderStatusEnum.NEW.getCode());
+        order.setExpireTime(LocalDateTime.now().plusMinutes(5));
+        order.setRemark(remark);
+        order.setPayChannel(payChannel);
+        order.setTradeType(tradeType);
+        order.setOrderSource(OrderSourceEnum.OPEN_API.getCode());
+        if (StringUtils.hasText(notifyUrl)) {
+            order.setNotifyUrl(notifyUrl);
+        }
+        if (StringUtils.hasText(returnUrl)) {
+            order.setReturnUrl(returnUrl);
+        }
+        if (StringUtils.hasText(merchantOrderNo)) {
+            order.setMerchantOrderNo(merchantOrderNo);
+        }
+        orderMapper.insert(order);
+        log.info("开放API订单创建: orderNo={}, amount={}", order.getOrderNo(), amount);
+        return order;
+    }
+
+    @Override
     public Map<String, Object> buildPaymentParams(Order order, String payChannel, String openid, String clientIp) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orderNo", order.getOrderNo());
@@ -102,7 +136,7 @@ public class OrderServiceImpl implements OrderService {
             // 支付宝当面付：预下单返回二维码内容（支付宝支付链接）
             try {
                 Map<String, String> f2fResult = alipayPaymentService.buildF2FPay(
-                        order.getOrderNo(), order.getOrderAmount());
+                        order.getOrderNo(), order.getOrderAmount(), order.getProductName());
                 result.put("payType", "qrcode");
                 result.put("payContent", f2fResult.getOrDefault("qrCode", ""));
                 result.put("tradeType", "F2F");
@@ -115,7 +149,7 @@ public class OrderServiceImpl implements OrderService {
             String returnUrl = cashierBaseUrl + "/api/alipay/return";
             try {
                 Map<String, String> alipayResult = alipayPaymentService.buildWapPay(
-                        order.getOrderNo(), order.getOrderAmount(), returnUrl);
+                        order.getOrderNo(), order.getOrderAmount(), order.getProductName(), returnUrl);
                 result.put("payType", "form");
                 result.put("payContent", alipayResult.getOrDefault("alipayForm", ""));
                 result.put("tradeType", "WAP");
