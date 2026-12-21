@@ -253,7 +253,19 @@ public class AlipayPaymentServiceImpl implements AlipayPaymentService {
 
     @Override
     public AlipayTradeQueryResult queryTrade(String outTradeNo) {
-        AlipayConfig cfg = getEnabledConfig();
+        return queryTrade(getEnabledConfig(), outTradeNo);
+    }
+
+    @Override
+    public AlipayTradeQueryResult queryTrade(String outTradeNo, String appId) {
+        AlipayConfig cfg = StringUtils.hasText(appId)
+                ? getEnabledConfigByAppId(appId)
+                : getEnabledConfig();
+        return queryTrade(cfg, outTradeNo);
+    }
+
+    /** 用指定配置执行 alipay.trade.query */
+    private AlipayTradeQueryResult queryTrade(AlipayConfig cfg, String outTradeNo) {
         if (cfg == null) {
             log.warn("没有启用的支付宝配置，无法查询交易: outTradeNo={}", outTradeNo);
             return AlipayTradeQueryResult.error("NO_CONFIG", "没有启用的支付宝配置");

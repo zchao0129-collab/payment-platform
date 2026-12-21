@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.payment.platform.dto.wechat.WechatOrderQueryResult;
 import com.payment.platform.entity.Order;
 import com.payment.platform.entity.WechatConfig;
 import com.payment.platform.enums.OrderStatusEnum;
@@ -134,8 +135,31 @@ public class WechatNotifyController {
             String orderNo = txNode.get("out_trade_no").asText();
             String tradeNo = txNode.has("transaction_id") ?
                     txNode.get("transaction_id").asText() : "";
+            String mchId = txNode.has("mchid") ? txNode.get("mchid").asText() : "";
 
-            log.info("微信支付成功: orderNo={}, tradeNo={}", orderNo, tradeNo);
+            // 向微信查单二次确认（以微信返回为准，防止伪造/重放回调）
+            WechatOrderQueryResult queryResult = wechatPaymentService.queryOrder(orderNo, mchId);
+            if (!queryResult.success()) {
+                log.error("微信查单失败，暂不处理回调: orderNo={}, code={}, msg={}",
+                        orderNo, queryResult.code(), queryResult.msg());
+                return errorResp("QUERY_FAIL");
+            }
+            if (!"SUCCESS".equals(queryResult.tradeState())) {
+                boolean transientState = "NOTPAY".equals(queryResult.tradeState())
+                        || "USERPAYING".equals(queryResult.tradeState());
+                if (transientState) {
+                    log.warn("微信查单仍处未完成状态，返回失败等待重试: orderNo={}, tradeState={}",
+                            orderNo, queryResult.tradeState());
+                    return errorResp("NOT_SUCCESS");
+                }
+                log.warn("微信查单确认非成功状态，忽略本次通知: orderNo={}, tradeState={}",
+                        orderNo, queryResult.tradeState());
+                return successResp();
+            }
+            String confirmedTradeNo = (queryResult.transactionId() != null && !queryResult.transactionId().isEmpty())
+                    ? queryResult.transactionId() : tradeNo;
+
+            log.info("微信查单确认支付成功: orderNo={}, tradeNo={}", orderNo, confirmedTradeNo);
 
             // 更新订单状态
             orderMapper.update(null,
@@ -143,7 +167,7 @@ public class WechatNotifyController {
                             .eq(Order::getOrderNo, orderNo)
                             .eq(Order::getOrderStatus, OrderStatusEnum.NEW.getCode())
                             .set(Order::getOrderStatus, OrderStatusEnum.PAID.getCode())
-                            .set(Order::getChannelTradeNo, tradeNo)
+                            .set(Order::getChannelTradeNo, confirmedTradeNo)
                             .set(Order::getPayTime, LocalDateTime.now()));
 
             // 推送商户回调

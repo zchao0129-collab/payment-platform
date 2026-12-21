@@ -325,9 +325,9 @@ CREATE TABLE IF NOT EXISTS t_collection_order (
     KEY idx_collection_created_at (created_at)
 ) ENGINE=InnoDB COMMENT='智能体收款单表';
 
--- 插入默认管理员 (密码: admin123, BCrypt加密)
+-- 插入默认管理员 (密码: Czckiss123!@#, BCrypt加密)
 INSERT INTO t_user (username, phone, password, role, status) VALUES
-('admin', '13800000000', '$2a$10$7FrlaRYmiSV4zOWCrboX2.84AH1/IpvtLc9XcI85G6zL0H0cqM..W', 1, 1);
+('admin', '13800000000', '$2a$10$TKeoGID7c1qoVDFT8ZoNNeV1y3hY3FxDAzKC4SrZBQl6e6zPVjB1i', 1, 1);
 
 -- 插入默认返佣配置
 INSERT INTO t_commission_config (min_amount, max_amount, comm_rate, sort_order, status) VALUES

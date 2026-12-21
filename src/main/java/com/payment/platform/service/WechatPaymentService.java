@@ -1,5 +1,7 @@
 package com.payment.platform.service;
 
+import com.payment.platform.dto.wechat.WechatOrderQueryResult;
+
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -54,4 +56,14 @@ public interface WechatPaymentService {
      */
     boolean verifyNotifySign(String body, String serialNo, String signature,
                              String timestamp, String nonce);
+
+    /**
+     * 查询微信支付订单状态（GET /v3/pay/transactions/out-trade-no/{out_trade_no}）。
+     * 用于异步通知的二次查单确认。
+     *
+     * @param outTradeNo 商户订单号
+     * @param mchId      商户号，用于定位配置；为空时按启用配置权重选取
+     * @return 查单结果（success=false 时携带错误码/错误信息）
+     */
+    WechatOrderQueryResult queryOrder(String outTradeNo, String mchId);
 }

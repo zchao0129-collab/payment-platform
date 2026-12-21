@@ -2,6 +2,7 @@ package com.payment.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.payment.platform.common.BusinessException;
+import com.payment.platform.common.utils.SecretMaskUtil;
 import com.payment.platform.enums.AlipayTradeTypeEnum;
 import com.payment.platform.entity.AlipayConfig;
 import com.payment.platform.entity.Merchant;
@@ -61,14 +62,34 @@ public class AlipayConfigServiceImpl implements AlipayConfigService {
 
     @Override
     public List<AlipayConfig> listAll() {
-        return alipayConfigMapper.selectList(
+        List<AlipayConfig> list = alipayConfigMapper.selectList(
                 new LambdaQueryWrapper<AlipayConfig>()
                         .orderByDesc(AlipayConfig::getCreatedAt));
+        // 敏感字段脱敏：私钥/公钥仅保留前后各 10 位，中间用 * 号代替
+        for (AlipayConfig config : list) {
+            config.setPrivateKey(SecretMaskUtil.mask(config.getPrivateKey()));
+            config.setAlipayPublicKey(SecretMaskUtil.mask(config.getAlipayPublicKey()));
+            config.setAppPublicKey(SecretMaskUtil.mask(config.getAppPublicKey()));
+        }
+        return list;
     }
 
     @Override
     public void save(AlipayConfig config) {
         if (config.getId() != null) {
+            // 编辑场景：前端回传的是脱敏值（含 *）时，保留库中原值，避免覆盖真实密钥
+            AlipayConfig existing = alipayConfigMapper.selectById(config.getId());
+            if (existing != null) {
+                if (SecretMaskUtil.isMasked(config.getPrivateKey())) {
+                    config.setPrivateKey(existing.getPrivateKey());
+                }
+                if (SecretMaskUtil.isMasked(config.getAlipayPublicKey())) {
+                    config.setAlipayPublicKey(existing.getAlipayPublicKey());
+                }
+                if (SecretMaskUtil.isMasked(config.getAppPublicKey())) {
+                    config.setAppPublicKey(existing.getAppPublicKey());
+                }
+            }
             alipayConfigMapper.updateById(config);
             log.info("支付宝配置更新: id={}", config.getId());
         } else {

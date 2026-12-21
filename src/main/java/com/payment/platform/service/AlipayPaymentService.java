@@ -80,6 +80,16 @@ public interface AlipayPaymentService {
     AlipayTradeQueryResult queryTrade(String outTradeNo);
 
     /**
+     * 查询支付宝交易状态（alipay.trade.query），按 app_id 精确定位配置。
+     * 用于异步通知的二次查单确认，避免多配置共存时按权重随机选错配置。
+     *
+     * @param outTradeNo 商户订单号
+     * @param appId      支付应用 app_id；为空时按启用配置权重选取
+     * @return 交易查询结果（success=false 时携带错误码/错误信息）
+     */
+    AlipayTradeQueryResult queryTrade(String outTradeNo, String appId);
+
+    /**
      * 关闭未支付的支付宝交易（alipay.trade.cancel）
      *
      * @param outTradeNo 商户订单号

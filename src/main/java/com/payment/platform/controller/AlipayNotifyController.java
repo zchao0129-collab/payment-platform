@@ -1,6 +1,7 @@
 package com.payment.platform.controller;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.payment.platform.dto.alipay.AlipayTradeQueryResult;
 import com.payment.platform.entity.Order;
 import com.payment.platform.enums.OrderStatusEnum;
 import com.payment.platform.mapper.OrderMapper;
@@ -57,28 +58,45 @@ public class AlipayNotifyController {
             return "failure";
         }
 
-        // 2. 获取订单信息
+        // 2. 获取订单号
         String orderNo = params.get("out_trade_no");
-        String tradeNo = params.get("trade_no");
-        String tradeStatus = params.get("trade_status");
-
-        if (orderNo == null || tradeNo == null) {
-            log.error("异步通知参数不完整: out_trade_no={}, trade_no={}", orderNo, tradeNo);
+        if (orderNo == null) {
+            log.error("异步通知参数不完整: out_trade_no={}", orderNo);
             return "failure";
         }
 
-        // 3. 根据交易状态更新订单
+        // 3. 向支付宝二次查单确认（以支付宝返回为准，防止伪造/重放回调）
+        AlipayTradeQueryResult queryResult;
         try {
-            switch (tradeStatus) {
+            queryResult = alipayPaymentService.queryTrade(orderNo, params.get("app_id"));
+        } catch (Exception e) {
+            log.error("支付宝查单异常: orderNo={}", orderNo, e);
+            return "failure";
+        }
+        if (!queryResult.success()) {
+            log.error("支付宝查单失败，暂不处理回调: orderNo={}, code={}, msg={}",
+                    orderNo, queryResult.code(), queryResult.msg());
+            return "failure";
+        }
+
+        // 4. 以查单确认的交易状态为准更新订单
+        String confirmedTradeNo = queryResult.tradeNo();
+        String confirmedStatus = queryResult.tradeStatus();
+        try {
+            switch (confirmedStatus) {
                 case "TRADE_SUCCESS":
                 case "TRADE_FINISHED":
-                    handlePaymentSuccess(orderNo, tradeNo, params);
+                    handlePaymentSuccess(orderNo, confirmedTradeNo, params);
                     break;
                 case "TRADE_CLOSED":
                     handlePaymentClosed(orderNo);
                     break;
+                case "WAIT_BUYER_PAY":
+                    // 支付宝仍为待支付状态，返回 failure 让支付宝稍后重试通知
+                    log.warn("查单结果仍为待支付，返回 failure 等待重试: orderNo={}", orderNo);
+                    return "failure";
                 default:
-                    log.info("未处理的交易状态: {}, orderNo={}", tradeStatus, orderNo);
+                    log.warn("查单返回未知交易状态: orderNo={}, status={}", orderNo, confirmedStatus);
             }
         } catch (Exception e) {
             log.error("处理异步通知异常: orderNo={}", orderNo, e);

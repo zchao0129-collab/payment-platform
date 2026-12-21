@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.payment.platform.common.BusinessException;
+import com.payment.platform.dto.wechat.WechatOrderQueryResult;
 import com.payment.platform.entity.WechatConfig;
 import com.payment.platform.mapper.WechatConfigMapper;
 import com.payment.platform.service.WechatPaymentService;
@@ -213,6 +214,63 @@ public class WechatPaymentServiceImpl implements WechatPaymentService {
         }
     }
 
+    @Override
+    public WechatOrderQueryResult queryOrder(String outTradeNo, String mchId) {
+        WechatConfig cfg = findConfigByMchId(mchId);
+        if (cfg == null) {
+            cfg = getEnabledConfig();
+        }
+        if (cfg == null) {
+            log.warn("没有启用的微信配置，无法查单: outTradeNo={}", outTradeNo);
+            return WechatOrderQueryResult.error("NO_CONFIG", "没有启用的微信配置");
+        }
+
+        String url = payGateway + "/v3/pay/transactions/out-trade-no/"
+                + outTradeNo + "?mchid=" + cfg.getMchId();
+
+        try {
+            URI uri = URI.create(url);
+            String method = "GET";
+            String nonceStr = randomNonce(32);
+            String timestamp = String.valueOf(Instant.now().getEpochSecond());
+            // 签名 URL 需去除域名并保留查询参数，与发送的请求目标一致
+            String signUrl = uri.getPath() + (uri.getQuery() != null ? "?" + uri.getQuery() : "");
+            String signature = buildApiSign(method, signUrl, timestamp, nonceStr, "", cfg);
+
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "PaymentPlatform/1.0")
+                    .header("Authorization", buildAuthHeader(cfg.getMchId(), cfg.getSerialNo(),
+                            timestamp, nonceStr, signature))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            String respBody = resp.body();
+
+            if (resp.statusCode() >= 400) {
+                JsonNode errNode = objectMapper.readTree(respBody);
+                String code = errNode.has("code") ? errNode.get("code").asText() : String.valueOf(resp.statusCode());
+                String msg = errNode.has("message") ? errNode.get("message").asText() : respBody;
+                log.error("微信查单失败: outTradeNo={}, status={}, code={}, msg={}",
+                        outTradeNo, resp.statusCode(), code, msg);
+                return WechatOrderQueryResult.error(code, msg);
+            }
+
+            JsonNode node = objectMapper.readTree(respBody);
+            String tradeState = node.has("trade_state") ? node.get("trade_state").asText() : null;
+            String transactionId = node.has("transaction_id") ? node.get("transaction_id").asText() : null;
+            JsonNode amountNode = node.get("amount");
+            String totalFen = amountNode != null && amountNode.has("total") ? amountNode.get("total").asText() : null;
+            String currency = amountNode != null && amountNode.has("currency") ? amountNode.get("currency").asText() : null;
+            return new WechatOrderQueryResult(true, "SUCCESS", null, tradeState, transactionId, totalFen, currency);
+        } catch (Exception e) {
+            log.error("微信查单异常: outTradeNo={}", outTradeNo, e);
+            return WechatOrderQueryResult.error("EXCEPTION", e.getMessage());
+        }
+    }
+
     // ======================== HTTP 请求 ========================
 
     /**
@@ -303,6 +361,18 @@ public class WechatPaymentServiceImpl implements WechatPaymentService {
     }
 
     // ======================== 工具方法 ========================
+
+    /** 按商户号精确定位启用的微信配置（查单/回调定位用） */
+    private WechatConfig findConfigByMchId(String mchId) {
+        if (mchId == null || mchId.isBlank()) {
+            return null;
+        }
+        List<WechatConfig> configs = wechatConfigMapper.selectList(
+                new LambdaQueryWrapper<WechatConfig>()
+                        .eq(WechatConfig::getMchId, mchId)
+                        .eq(WechatConfig::getStatus, 1));
+        return configs.isEmpty() ? null : configs.get(0);
+    }
 
     private WechatConfig getEnabledConfig() {
         List<WechatConfig> configs = wechatConfigMapper.selectList(

@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Slf4j
@@ -40,54 +41,18 @@ import java.util.Map;
 public class QrCodeServiceImpl implements QrCodeService {
 
     // === 中文字体（跨平台：内置字体 → 系统字体 → 回退 + 警告） ===
-    private static final String CN_FONT = loadChineseFontName();
+    // 直接持有 Font 对象，绘制时用 deriveFont 派生，避免 new Font(name,...) 按名字
+    // 重新查找失败而静默回退到 Dialog（Dialog 无 CJK 字形时中文即显示为方框/乱码）。
 
-    /**
-     * 加载可用于中文渲染的字体名称。
-     * 1) 优先 classpath:/fonts/chinese.ttf（内置开源字体，如阿里巴巴普惠体）
-     * 2) 尝试系统已安装的常见 CJK 字体
-     * 3) 回退 SansSerif（日志告警）
-     */
-    private static String loadChineseFontName() {
-        // 1. 尝试从 classpath 加载内置字体（.ttf 或 .ttc）
-        for (String fontPath : new String[]{"/fonts/chinese.ttf", "/fonts/chinese.ttc"}) {
-            try (InputStream is = QrCodeServiceImpl.class.getResourceAsStream(fontPath)) {
-                if (is != null) {
-                    Font bundled = Font.createFont(Font.TRUETYPE_FONT, is);
-                    GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(bundled);
-                    String name = bundled.getFontName();
-                    log.info("✅ 加载内置中文字体[{}]: {}", fontPath, name);
-                    return name;
-                }
-            } catch (Exception e) {
-                log.warn("内置字体加载失败[{}]: {}", fontPath, e.getMessage());
-            }
-        }
+    /** 内置字体 classpath 路径（按优先级排列） */
+    private static final String[] FONT_CLASSPATH_PATHS = {"/fonts/chinese.ttf", "/fonts/chinese.ttc"};
 
-        // 2. 遍历系统已安装字体，寻找能渲染中文的字体
-        String[] availableFonts = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getAvailableFontFamilyNames();
-        for (String candidate : CJK_FONT_NAMES) {
-            for (String sysFont : availableFonts) {
-                if (sysFont.equalsIgnoreCase(candidate)) {
-                    log.info("✅ 使用系统中文字体: {}", sysFont);
-                    return sysFont;
-                }
-            }
-        }
-
-        // 3. 回退：记录完整的字体信息帮助排查
-        log.error("❌ 未找到任何中文字体！码牌中文将显示为方框/乱码。");
-        log.error("   → 方案A: 下载开源字体放到 src/main/resources/fonts/chinese.ttf (或 .ttc) 后重新部署");
-        log.error("   → 方案B: 执行 yum install -y google-noto-sans-cjk-sc-fonts && fc-cache -fv");
-        log.error("   → 已安装字体列表: {}", String.join(", ", availableFonts));
-        return "SansSerif";
-    }
-
-    /** 常见中文字体名（按跨平台优先级排列） */
+    /** 常见中文字体名（按跨平台优先级排列，含 Windows 本地化名） */
     private static final String[] CJK_FONT_NAMES = {
-            // Windows
+            // Windows（英文名）
             "Microsoft YaHei", "SimHei", "SimSun", "FangSong", "KaiTi",
+            // Windows（中文本地化名：中文系统上 getAvailableFontFamilyNames 返回的是本地化名）
+            "微软雅黑", "黑体", "宋体", "仿宋", "楷体", "新宋体",
             // macOS
             "PingFang SC", "Heiti SC", "STHeiti", "STSong",
             // Linux (yum install google-noto-sans-cjk-sc-fonts)
@@ -101,6 +66,68 @@ public class QrCodeServiceImpl implements QrCodeService {
             // 思源黑体（Source Han Sans）
             "Source Han Sans SC", "Source Han Sans CN",
     };
+
+    private static final Font CN_FONT = loadChineseFont();
+
+    /**
+     * 加载可用于中文渲染的字体（返回 Font 对象）。
+     * 1) 优先 classpath:/fonts/chinese.ttf|.ttc（内置开源字体，如文泉驿微米黑）
+     * 2) 尝试系统已安装的常见 CJK 字体
+     * 3) 回退 SansSerif（日志告警）
+     */
+    private static Font loadChineseFont() {
+        // 1. 尝试从 classpath 加载内置字体（.ttf / .otf / .ttc）
+        for (String fontPath : FONT_CLASSPATH_PATHS) {
+            Font bundled = loadBundledFont(fontPath);
+            if (bundled != null) {
+                log.info("✅ 加载内置中文字体[{}]: {}", fontPath, bundled.getFontName());
+                return bundled;
+            }
+        }
+
+        // 2. 遍历系统已安装字体，寻找能渲染中文的字体
+        String[] availableFonts = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getAvailableFontFamilyNames();
+        for (String candidate : CJK_FONT_NAMES) {
+            for (String sysFont : availableFonts) {
+                if (sysFont.equalsIgnoreCase(candidate)) {
+                    log.info("✅ 使用系统中文字体: {}", sysFont);
+                    return new Font(sysFont, Font.PLAIN, 12);
+                }
+            }
+        }
+
+        // 3. 回退：记录完整的字体信息帮助排查
+        log.error("❌ 未找到任何中文字体！码牌中文将显示为方框/乱码。");
+        log.error("   → 方案A: 下载开源字体放到 src/main/resources/fonts/chinese.ttf (或 .ttc) 后重新部署");
+        log.error("   → 方案B: 执行 yum install -y google-noto-sans-cjk-sc-fonts && fc-cache -fv");
+        log.error("   → 已安装字体列表: {}", String.join(", ", availableFonts));
+        return new Font("SansSerif", Font.PLAIN, 12);
+    }
+
+    /**
+     * 从 classpath 加载内置字体文件。
+     * .ttc（TrueType Collection）必须用 Font.createFonts 加载，Font.createFont 在部分 JDK
+     * 上会抛 FontFormatException；其余格式用 createFont。
+     */
+    private static Font loadBundledFont(String fontPath) {
+        try (InputStream is = QrCodeServiceImpl.class.getResourceAsStream(fontPath)) {
+            if (is == null) {
+                return null;
+            }
+            Font[] fonts = fontPath.toLowerCase(Locale.ROOT).endsWith(".ttc")
+                    ? Font.createFonts(is)
+                    : new Font[]{Font.createFont(Font.TRUETYPE_FONT, is)};
+            if (fonts.length > 0) {
+                Font font = fonts[0];
+                GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+                return font;
+            }
+        } catch (Exception e) {
+            log.warn("内置字体加载失败[{}]: {}", fontPath, e.getMessage());
+        }
+        return null;
+    }
 
     // === 码牌品牌色（中性聚合支付风格）===
     private static final Color BRAND_BLUE   = new Color(0, 180, 100);   // #00B464 — 绿色（聚合支付通用色）
@@ -338,7 +365,7 @@ public class QrCodeServiceImpl implements QrCodeService {
     /** 绘制标题 "支付宝商家收款" */
     private void drawTitle(Graphics2D g) {
         g.setColor(TEXT_TITLE);
-        g.setFont(new Font(CN_FONT, Font.BOLD, 24));
+        g.setFont(CN_FONT.deriveFont(Font.BOLD, 24f));
         String title = "聚合支付收款";
         FontMetrics fm = g.getFontMetrics();
         int titleW = fm.stringWidth(title);
@@ -382,7 +409,7 @@ public class QrCodeServiceImpl implements QrCodeService {
 
         // 白色 "付" 字
         g.setColor(Color.WHITE);
-        g.setFont(new Font(CN_FONT, Font.BOLD, 38));
+        g.setFont(CN_FONT.deriveFont(Font.BOLD, 38f));
         FontMetrics fm = g.getFontMetrics();
         String zi = "付";
         int charW = fm.stringWidth(zi);
@@ -397,7 +424,7 @@ public class QrCodeServiceImpl implements QrCodeService {
 
         // 商户名称
         g.setColor(TEXT_MERCHANT);
-        g.setFont(new Font(CN_FONT, Font.PLAIN, 18));
+        g.setFont(CN_FONT.deriveFont(Font.PLAIN, 18f));
         FontMetrics fm = g.getFontMetrics();
         String label = "商户：" + (merchantName != null ? merchantName : "");
         int labelW = fm.stringWidth(label);
@@ -405,7 +432,7 @@ public class QrCodeServiceImpl implements QrCodeService {
 
         // 底部提示
         g.setColor(TEXT_HINT);
-        g.setFont(new Font(CN_FONT, Font.PLAIN, 13));
+        g.setFont(CN_FONT.deriveFont(Font.PLAIN, 13f));
         fm = g.getFontMetrics();
         String hint = "码牌永久有效 · 微信/支付宝扫码均可支付";
         int hintW = fm.stringWidth(hint);
