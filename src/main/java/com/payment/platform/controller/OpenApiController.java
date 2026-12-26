@@ -176,6 +176,41 @@ public class OpenApiController {
             </html>
             """;
 
+    /** 支付宝当面付二维码页（打开 F2F 支付链接时展示，顾客用支付宝 App 扫码付款） */
+    private static final String F2F_QR_HTML = """
+            <!DOCTYPE html>
+            <html lang="zh">
+            <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+            <title>当面付</title>
+            <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { background: #f5f6fa; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+            .cashier { max-width: 420px; margin: 0 auto; padding: 24px 16px 40px; }
+            .card { background: #fff; border-radius: 16px; padding: 28px 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+            .amount-label { font-size: 14px; color: #999; text-align: center; }
+            .amount { font-size: 40px; font-weight: 700; color: #1a1a1a; text-align: center; margin-top: 8px; }
+            .order-no { font-size: 12px; color: #999; text-align: center; margin-top: 8px; word-break: break-all; }
+            .qr-box { margin: 24px auto 0; width: 220px; height: 220px; padding: 10px; background: #fff; border: 1px solid #eee; border-radius: 12px; }
+            .qr-box img { width: 100%; height: 100%; display: block; }
+            .hint { font-size: 15px; color: #00B464; text-align: center; margin-top: 16px; font-weight: 500; }
+            </style>
+            </head>
+            <body>
+            <div class="cashier">
+                <div class="card">
+                    <div class="amount-label">订单金额</div>
+                    <div class="amount">¥{{amount}}</div>
+                    <div class="order-no">订单号：{{orderNo}}</div>
+                    <div class="qr-box"><img src="{{qrImage}}" alt="当面付二维码" /></div>
+                    <div class="hint">支付宝扫一扫，当面付款</div>
+                </div>
+            </div>
+            </body>
+            </html>
+            """;
+
     @Operation(summary = "创建订单（返回支付链接）")
     @PostMapping("/order/create")
     public Result<Map<String, Object>> createOrder(@RequestBody OpenOrderCreateReq req) {
@@ -209,6 +244,11 @@ public class OpenApiController {
             String payChannel = params.getOrDefault("payChannel", "");
             boolean forceWap = "1".equals(request.getParameter("wap"));
             log.info("[开放API] forceWap："+request.getParameter("wap"));
+            // 支付宝当面付：渲染预下单二维码，顾客用支付宝 App 扫码即可付款
+            if (StringUtils.hasText(params.get("qrCode"))) {
+                writeF2fQrHtml(response, params);
+                return;
+            }
             // 电脑端 + 普通浏览器（未强制跳转）：渲染「扫码跳转支付」二维码收银台
             if (!forceWap && isNormalBrowser(request) && isDesktop(request)) {
                 log.info("[开放API] 电脑端");
@@ -279,6 +319,18 @@ public class OpenApiController {
     private void writeWxGuideHtml(HttpServletResponse response) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         response.getWriter().write(WX_GUIDE_HTML);
+    }
+
+    /** 渲染当面付二维码页：金额 + 订单号 + 支付宝预下单二维码（内容=qr.alipay.com） */
+    private void writeF2fQrHtml(HttpServletResponse response, Map<String, String> params) throws IOException {
+        String orderNo = params.getOrDefault("orderNo", "");
+        String qrImage = qrCodeService.encodeToDataUri(params.getOrDefault("qrCode", ""));
+        String html = F2F_QR_HTML
+                .replace("{{amount}}", htmlEscape(params.getOrDefault("amount", "")))
+                .replace("{{orderNo}}", htmlEscape(orderNo))
+                .replace("{{qrImage}}", qrImage);
+        response.setContentType("text/html;charset=UTF-8");
+        response.getWriter().write(html);
     }
 
     /** 渲染二维码收银台：金额 + 订单号 + 二维码（内容=支付链接，扫码跳转支付）+ 立即支付 */

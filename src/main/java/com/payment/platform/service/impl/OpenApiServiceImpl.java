@@ -68,7 +68,7 @@ public class OpenApiServiceImpl implements OpenApiService {
         String payChannel = StringUtils.hasText(req.getPayChannel()) ? req.getPayChannel().toUpperCase() : "ALIPAY";
         String tradeType = StringUtils.hasText(req.getTradeType()) ? req.getTradeType().toUpperCase() : "WAP";
 
-        // 订单落库（独立事务，立即提交）；F2F 外呼放在事务之外，避免长时间占用数据库连接
+        // 订单落库（独立事务，立即提交）；支付参数（含 F2F 二维码）统一延迟到打开支付链接时再生成
         Order order = orderService.createOpenOrder(merchant, productName, amount, req.getRemark(),
                 payChannel, tradeType, req.getNotifyUrl(), req.getReturnUrl(), req.getMerchantOrderNo());
 
@@ -77,13 +77,9 @@ public class OpenApiServiceImpl implements OpenApiService {
         result.put("amount", order.getOrderAmount().toString());
         result.put("payChannel", payChannel);
         result.put("tradeType", tradeType);
-        if (AlipayTradeTypeEnum.isF2F(tradeType)) {
-            // 当面付：直接返回二维码内容，商户展示给顾客用支付宝 App 扫
-            Map<String, String> f2f = alipayPaymentService.buildF2FPay(order.getOrderNo(), amount, order.getProductName());
-            result.put("payUrl", f2f.getOrDefault("qrCode", ""));
-        } else {
-            result.put("payUrl", openApiBaseUrl + "/api/open/pay/" + order.getOrderNo());
-        }
+        // 统一返回平台支付链接：WAP / F2F / 微信 H5 均在此链接打开时再按需生成支付参数，
+        // 当面付不再于下单时直接返回二维码，保证各交易类型走完同一套业务流程
+        result.put("payUrl", openApiBaseUrl + "/api/open/pay/" + order.getOrderNo());
         log.info("开放API创建订单: appId={}, orderNo={}, channel={}, tradeType={}, amount={}",
                 req.getAppId(), order.getOrderNo(), payChannel, tradeType, order.getOrderAmount());
         return result;
@@ -138,6 +134,15 @@ public class OpenApiServiceImpl implements OpenApiService {
             Map<String, String> h5 = wechatPaymentService.buildH5Pay(
                     orderNo, order.getOrderAmount(), order.getProductName(), clientIp, returnUrl);
             result.put("mwebUrl", h5.get("mwebUrl"));
+        } else if (AlipayTradeTypeEnum.isF2F(order.getTradeType())) {
+            // 支付宝当面付：打开支付链接时按需预下单，返回二维码内容供顾客扫码
+            Map<String, String> f2f = alipayPaymentService.buildF2FPay(
+                    orderNo, order.getOrderAmount(), order.getProductName());
+            String qrCode = f2f.getOrDefault("qrCode", "");
+            if (!StringUtils.hasText(qrCode)) {
+                throw new BusinessException("生成当面付二维码失败，请稍后重试");
+            }
+            result.put("qrCode", qrCode);
         } else {
             // 支付宝：手机网站支付（WAP）。电脑端打开时由控制器渲染「扫码跳转支付」二维码收银台
             Map<String, String> alipay = alipayPaymentService.buildWapPay(

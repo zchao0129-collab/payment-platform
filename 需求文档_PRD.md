@@ -316,7 +316,7 @@
 
 | 接口 | 说明 | 验签 |
 |------|------|------|
-| `POST /api/open/order/create` | 创建订单（返回 payUrl：WAP=支付链接，F2F=二维码字符串） | 是 |
+| `POST /api/open/order/create` | 创建订单（统一返回平台支付链接 payUrl，WAP/F2F 打开链接时按需生成支付参数） | 是 |
 | `POST /api/open/order/query` | 查询订单（orderNo / merchantOrderNo 二选一） | 是 |
 | `GET /api/open/pay/{orderNo}` | 支付链接（浏览器打开即付） | 否 |
 | `GET /api/open/redirect/{orderNo}` | 支付完成跳转（302 跳转 returnUrl） | 否 |
